@@ -1,7 +1,8 @@
 /** The engine's answers, as docs/api.md describes them. Times are Unix seconds. */
 
 export type DaemonState = {
-  state: "starting" | "running" | "stopped";
+  /** "not answering": there, and answering nothing on its socket; restarted if it goes on. */
+  state: "starting" | "running" | "not answering" | "stopped";
   version: string;
   pid: number;
   since: number;

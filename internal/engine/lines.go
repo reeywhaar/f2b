@@ -3,6 +3,7 @@ package engine
 import (
 	"bufio"
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -148,12 +149,51 @@ func (l *Lines) Since(after int64, limit int) (lines []Line, epoch string, last 
 	return lines, l.epoch, last
 }
 
-// Feed reads r line by line into the log until it ends.
+// Feed reads r line by line into the log until it ends, and never stops reading before then.
+//
+// r is fail2ban's output, a pipe, and a pipe nobody reads blocks fail2ban at its next line: its
+// filters, its actions and the socket it answers on, all of them, with the process still there to
+// look alive. A log rotated under a writer can start with megabytes of NULs, and fail2ban quotes
+// such a line in a warning. So NULs are taken out as they come, a line still longer than lineMax
+// is cut there and the rest of it read and dropped, and a read error is said and read past to the
+// end.
 func (l *Lines) Feed(r io.Reader) {
-	s := bufio.NewScanner(r)
-	s.Buffer(make([]byte, 64<<10), 1<<20)
-	for s.Scan() {
-		l.Add(s.Text())
+	br := bufio.NewReaderSize(r, 64<<10)
+	var line []byte
+	cut := false
+	flush := func() {
+		text := string(bytes.TrimRight(line, "\r\n"))
+		if cut {
+			text += "…"
+		}
+		l.Add(text)
+		line, cut = line[:0], false
+	}
+	for {
+		chunk, err := br.ReadSlice('\n')
+		if bytes.IndexByte(chunk, 0) >= 0 {
+			chunk = bytes.ReplaceAll(chunk, []byte{0}, nil)
+		}
+		if room := lineMax - len(line); len(chunk) > room {
+			line, cut = append(line, chunk[:max(room, 0)]...), true
+		} else {
+			line = append(line, chunk...)
+		}
+		switch {
+		case err == nil:
+			flush()
+		case errors.Is(err, bufio.ErrBufferFull):
+			// More of the same line.
+		default:
+			if len(line) > 0 {
+				flush()
+			}
+			if !errors.Is(err, io.EOF) {
+				l.Note("ERROR", "reading fail2ban's output failed ("+err.Error()+"); the rest of it is not kept")
+				io.Copy(io.Discard, br)
+			}
+			return
+		}
 	}
 }
 

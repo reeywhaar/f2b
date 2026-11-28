@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -9,6 +10,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -26,6 +28,10 @@ type Supervisor struct {
 	Log     *slog.Logger
 	// Program is fail2ban-client, which with -f runs the server in the foreground.
 	Program string
+	// PingEvery is how often a running fail2ban is asked on its socket whether it is there, and
+	// PingSilence how long it may go without answering before it is restarted. Zero for
+	// pingEvery and pingSilence.
+	PingEvery, PingSilence time.Duration
 
 	mu      sync.Mutex
 	state   DaemonState
@@ -38,6 +44,18 @@ type Supervisor struct {
 // stopGrace is how long fail2ban has to take its rules down before it is killed. Inside
 // Docker's own default of ten seconds, so a stopping container gets to finish it.
 const stopGrace = 8 * time.Second
+
+// A running fail2ban is asked on its socket every pingEvery, and restarted once it has answered
+// nothing for pingSilence: a process that is there and answers nothing bans nothing either. The
+// silence allowed is longer than a reload of many jails, through which fail2ban answers nothing
+// else, and than the engine waits for one.
+const (
+	pingEvery   = 30 * time.Second
+	pingSilence = 3 * time.Minute
+)
+
+// errSilent is a fail2ban that was restarted for answering nothing.
+var errSilent = errors.New("it stopped answering on its socket")
 
 func (s *Supervisor) State() DaemonState {
 	s.mu.Lock()
@@ -156,18 +174,23 @@ func (s *Supervisor) once(parent context.Context) error {
 		s.Lines.Feed(out)
 		close(fed)
 	}()
-	go s.watch(ctx, cmd.Process.Pid)
+	var silent atomic.Bool
+	go s.watch(ctx, cmd.Process.Pid, &silent, stop)
 
 	err = cmd.Wait()
 	<-fed
-	if err != nil && ctx.Err() != nil {
+	switch {
+	case silent.Load():
+		return errSilent
+	case err != nil && ctx.Err() != nil:
 		return errors.New("it was stopped")
 	}
 	return err
 }
 
-// watch marks fail2ban running once it answers on its socket.
-func (s *Supervisor) watch(ctx context.Context, pid int) {
+// watch marks fail2ban running once it answers on its socket, and then keeps asking: one that
+// stops answering is marked so at once, and stopped, to be started again, after PingSilence.
+func (s *Supervisor) watch(ctx context.Context, pid int, silent *atomic.Bool, stop context.CancelFunc) {
 	tick := time.NewTicker(250 * time.Millisecond)
 	defer tick.Stop()
 	for {
@@ -184,6 +207,44 @@ func (s *Supervisor) watch(ctx context.Context, pid int) {
 			}
 			s.set(Running, pid)
 			s.Log.Info("fail2ban running", "pid", pid)
+			break
+		}
+	}
+
+	every, silence := cmp.Or(s.PingEvery, pingEvery), cmp.Or(s.PingSilence, pingSilence)
+	tick.Reset(every)
+	var quiet time.Time // since when it has answered nothing; zero while it answers
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+		v, err := s.Client.Do(ctx, "ping")
+		if ctx.Err() != nil {
+			return
+		}
+		if err == nil && v == "pong" {
+			if !quiet.IsZero() {
+				s.set(Running, pid)
+				s.Lines.Note("NOTICE", "fail2ban answers on its socket again")
+				s.Log.Info("fail2ban answers again", "pid", pid)
+				quiet = time.Time{}
+			}
+			continue
+		}
+		if quiet.IsZero() {
+			quiet = time.Now()
+			s.set(NotAnswering, pid)
+			s.Lines.Note("WARNING", fmt.Sprintf("fail2ban is not answering on its socket; it is restarted if it does not within %s", silence))
+			s.Log.Warn("fail2ban is not answering", "pid", pid, "error", describe(err))
+			continue
+		}
+		if time.Since(quiet) >= silence {
+			s.Lines.Note("ERROR", fmt.Sprintf("fail2ban has answered nothing on its socket for %s; restarting it", time.Since(quiet).Round(time.Second)))
+			s.Log.Warn("fail2ban answered nothing; restarting it", "pid", pid, "for", time.Since(quiet).Round(time.Second).String())
+			silent.Store(true)
+			stop()
 			return
 		}
 	}

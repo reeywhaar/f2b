@@ -131,6 +131,17 @@ twice as long each time it fails to stay up, up to a minute; one that ran a minu
 a second. A configuration fail2ban cannot start with, edited from outside, is a loop the log
 explains, and saving a fix from the interface starts it at once.
 
+Its output is read to the end, whatever a line holds. fail2ban writes its log into a pipe, and a
+pipe nobody reads blocks it at its next line: its filters, its actions and its socket, with the
+process still there. A line longer than 8 KB is cut, and NULs are taken out: a log rotated under
+a writer can start with megabytes of them, and fail2ban quotes such a line in a warning.
+
+A fail2ban that is there and answers nothing bans nothing, so the engine asks it on its socket
+every thirty seconds. One that stops answering is `not answering` in the engine's state at once,
+red in the header, and after three minutes of it is restarted, the log saying why. Three minutes
+is longer than a reload of many jails, through which fail2ban answers nothing else. A save while
+it is not answering restarts it on the new configuration rather than reloading it.
+
 Stopping fail2ban takes its rules out of the firewall, and starting it puts the bans still in
 force back from its database. The engine gives it eight seconds on the way down; a compose file
 gives the container thirty with `stop_grace_period: 30s`.

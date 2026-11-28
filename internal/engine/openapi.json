@@ -1830,8 +1830,10 @@
             "enum": [
               "starting",
               "running",
+              "not answering",
               "stopped"
-            ]
+            ],
+            "description": "not answering: there, and answering nothing on its socket; restarted after three minutes of it."
           },
           "version": {
             "type": "string"

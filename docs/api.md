@@ -26,14 +26,16 @@ and may change.
 | 409 | `conflict` | the file changed since the version given, or exists already |
 | 422 | `config_rejected` | fail2ban would not start with that; `output` is what it said |
 | 422 | `fail2ban` | fail2ban refused a command: a jail that is not running |
-| 503 | `fail2ban` | fail2ban is not answering: starting, or stopped |
+| 503 | `fail2ban` | fail2ban is not answering: starting, stopped, or not answering on its socket |
 | 502 | `engine_unreachable` | the web could not reach the engine |
 | 401 | `unauthenticated` | the web's: sign in first |
 
 ## The engine and fail2ban
 
 `GET /api/engine` — `{version, fail2ban: {state, version, pid, since, restarts, lastExit}}`.
-`state` is `starting`, `running` or `stopped`; `restarts` counts the times it stopped unasked.
+`state` is `starting`, `running`, `not answering` or `stopped`; `restarts` counts the times it stopped unasked.
+`not answering` is a fail2ban that is there and has stopped answering on its socket: after three
+minutes of it, it is restarted, and `lastExit` says so.
 
 `POST /api/engine/restart` — stops fail2ban and starts it again with the configuration on disk.
 `202`.

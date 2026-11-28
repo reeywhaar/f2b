@@ -37,7 +37,7 @@ type Result struct {
 
 // DaemonState is how fail2ban is doing.
 type DaemonState struct {
-	// State is starting, running or stopped.
+	// State is starting, running, not answering or stopped.
 	State   string `json:"state"`
 	Version string `json:"version"`
 	Pid     int    `json:"pid"`
@@ -53,6 +53,9 @@ const (
 	Starting = "starting"
 	Running  = "running"
 	Stopped  = "stopped"
+	// NotAnswering is a fail2ban that is there and has stopped answering on its socket: it is
+	// restarted if it goes on like that.
+	NotAnswering = "not answering"
 )
 
 // Jail is one running jail and its counts.

@@ -1,7 +1,10 @@
 import type { DaemonState } from "@app/api/types";
 import { ago, span } from "@app/format";
 
-/** fail2ban's state as a dot: green running, amber starting, red stopped or unreachable. */
+/**
+ * fail2ban's state as a dot: green running, amber starting, red and pulsing not answering, red
+ * stopped or unreachable.
+ */
 export function StateDot({
   state,
 }: {
@@ -12,9 +15,11 @@ export function StateDot({
       ? "bg-good"
       : state === "starting"
         ? "bg-warn animate-pulse"
-        : state
-          ? "bg-accent"
-          : "bg-faint";
+        : state === "not answering"
+          ? "bg-accent animate-pulse"
+          : state
+            ? "bg-accent"
+            : "bg-faint";
   return (
     <span
       aria-hidden="true"
@@ -31,6 +36,8 @@ export function stateWords(s: DaemonState): string {
       return `fail2ban ${s.version} running for ${span(now - s.since).split(" ")[0]}`;
     case "starting":
       return `fail2ban starting, since ${ago(s.since)}`;
+    case "not answering":
+      return `fail2ban not answering, since ${ago(s.since)}: it is restarted if it goes on`;
     case "stopped":
       return `fail2ban stopped ${ago(s.since)}${s.lastExit ? `: ${s.lastExit}` : ""}`;
   }
