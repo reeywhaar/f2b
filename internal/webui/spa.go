@@ -55,6 +55,8 @@ func NewSPA(fsys fs.FS) (*SPA, error) {
 		files: map[string]*asset{},
 		shells: []shell{
 			{prefix: "/login", doc: "login.html", public: true},
+			// A link's page, signed in or out: a link is used by whoever holds it.
+			{prefix: "/password", doc: "login.html", public: true},
 			{prefix: "/", doc: "index.html"},
 		},
 	}

@@ -11,6 +11,7 @@ import { Panel } from "@app/components/Panel";
 import { SearchField } from "@app/components/SearchField";
 import { ago, size } from "@app/format";
 import { Link } from "@app/islands/app/Link";
+import { Admins } from "@app/islands/app/Admins";
 import { NameDialog } from "@app/islands/app/NameDialog";
 import { go, paths } from "@app/islands/app/route";
 import { Session } from "@app/islands/app/Session";
@@ -122,6 +123,7 @@ export function Config() {
       </Panel>
       <StockList />
       <Tokens />
+      <Admins />
       <Session />
       <NameDialog
         open={adding !== null}

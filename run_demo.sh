@@ -32,7 +32,7 @@ $compose up --build --detach --wait
 
 echo
 echo "Ready: http://f2b.localhost:$port"
-echo "The password is demodemo. Ctrl-C stops the demo."
+echo "Sign in as demo, with the password demodemo. Ctrl-C stops the demo."
 echo
 # In the background and waited for, so a signal ends the wait at once and the demo goes down.
 $compose logs --follow --no-log-prefix engine &

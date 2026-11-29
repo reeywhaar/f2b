@@ -3,7 +3,8 @@
 #
 #   docker compose up --build
 #
-# then http://f2b.localhost:8080, password demodemo.
+# then http://f2b.localhost:8080, signed in as demo with the password demodemo, an admin the
+# stand-in engine makes when nobody can sign in.
 name: f2b-demo
 
 services:
@@ -33,7 +34,6 @@ services:
       engine:
         condition: service_healthy
     environment:
-      ADMIN_PASSWORD: demodemo
       F2B_LABEL: demo
       F2B_PUBLIC_URL: http://f2b.localhost:${DEMO_PORT:-8080}
     volumes:

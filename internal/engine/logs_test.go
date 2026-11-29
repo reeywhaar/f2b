@@ -40,7 +40,7 @@ func logsServer(t *testing.T) (*Server, string) {
 	s, d, _, _ := server(t)
 	base := t.TempDir()
 	for p, content := range map[string]string{
-		"data/session.key":              "secret\n",
+		"data/admins.json":              "secret\n",
 		"data/fail2ban.log":             "fail2ban's own\n",
 		"data/logs/app.log":             "one\ntwo\n",
 		"host/var/log/auth.log":         "sshd\n",
@@ -49,8 +49,8 @@ func logsServer(t *testing.T) (*Server, string) {
 	} {
 		write(t, filepath.Join(base, p), content)
 	}
-	// A link out of a log directory, to the session key.
-	if err := os.Symlink(filepath.Join(base, "data", "session.key"), filepath.Join(base, "host", "var", "log", "key")); err != nil {
+	// A link out of a log directory, to admins.json.
+	if err := os.Symlink(filepath.Join(base, "data", "admins.json"), filepath.Join(base, "host", "var", "log", "key")); err != nil {
 		t.Fatal(err)
 	}
 	s.Logs = LogPlaces{Mounts: []string{filepath.Join(base, "host/var/log"), filepath.Join(base, "data")}, Data: filepath.Join(base, "data")}
@@ -89,7 +89,7 @@ func TestADirectoryListsDirectoriesFirstAndSaysWhichJailsReadEach(t *testing.T) 
 		e := e.(map[string]any)
 		got = append(got, e["name"].(string)+" "+strings.Join(strings.Fields(strings.Trim(jsonOf(e["jails"]), "[]\"")), ","))
 	}
-	// The link to the session key leads out of the directory, and is not listed.
+	// The link to admins.json leads out of the directory, and is not listed.
 	if want := []string{"nginx ", "auth.log sshd"}; !slices.Equal(got, want) {
 		t.Fatalf("got %q, want %q", got, want)
 	}
@@ -107,9 +107,9 @@ func TestTheTesterReadsOnlyAmongTheLogs(t *testing.T) {
 		filepath.Join(base, "jails/web.log"):                       http.StatusOK,
 		filepath.Join(base, "data/logs/app.log"):                   http.StatusOK,
 		filepath.Join(base, "data/fail2ban.log"):                   http.StatusOK,
-		filepath.Join(base, "data/session.key"):                    http.StatusBadRequest,
+		filepath.Join(base, "data/admins.json"):                    http.StatusBadRequest,
 		filepath.Join(base, "host/var/log/key"):                    http.StatusBadRequest,
-		filepath.Join(base, "host/var/log/../../data/session.key"): http.StatusBadRequest,
+		filepath.Join(base, "host/var/log/../../data/admins.json"): http.StatusBadRequest,
 		"/etc/hostname": http.StatusBadRequest,
 		"relative.log":  http.StatusBadRequest,
 		filepath.Join(base, "host/var/log/nginx"): http.StatusBadRequest,
@@ -177,8 +177,8 @@ func TestAReadTokenListsTheLogsInJSONAPI(t *testing.T) {
 	if code != http.StatusOK || attrs["dir"] != false || attrs["size"] != float64(5) {
 		t.Fatalf("%d %v", code, out)
 	}
-	if code, _, out := v1(t, s, "GET", "/api/v1/log-files"+filepath.Join(base, "data/session.key"), "", read); code != http.StatusNotFound {
-		t.Fatalf("the session key answered %d %v", code, out)
+	if code, _, out := v1(t, s, "GET", "/api/v1/log-files"+filepath.Join(base, "data/admins.json"), "", read); code != http.StatusNotFound {
+		t.Fatalf("admins.json answered %d %v", code, out)
 	}
 }
 
@@ -193,7 +193,7 @@ func TestEveryFileAmongTheLogsIsFoundByItsPath(t *testing.T) {
 	for _, f := range out["files"].([]any) {
 		got = append(got, strings.TrimPrefix(f.(map[string]any)["path"].(string), base))
 	}
-	// Not the link out to the session key, nor anything else in the data directory.
+	// Not the link out to admins.json, nor anything else in the data directory.
 	want := []string{"/data/fail2ban.log", "/data/logs/app.log", "/host/var/log/attic/inventory.log",
 		"/host/var/log/auth.log", "/host/var/log/nginx/access.log", "/jails/web.log"}
 	if !slices.Equal(got, want) {

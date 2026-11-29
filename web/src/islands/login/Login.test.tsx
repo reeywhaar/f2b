@@ -14,28 +14,37 @@ vi.mock("@app/leave", () => ({ leaveFor: (path: string) => leaveFor(path) }));
 
 afterEach(() => vi.clearAllMocks());
 
-const type = (value: string) =>
-  fireEvent.change(screen.getByLabelText("Password"), { target: { value } });
+const type = (label: string, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
 describe("signing in", () => {
-  it("goes to the overview once the password matches", async () => {
+  it("goes to the overview once the name and password match", async () => {
     postAuthLogin.mockResolvedValue(undefined);
     render(<Login />);
-    type("a good password");
+    type("Name", "keeper");
+    type("Password", "a good password");
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
     await waitFor(() => expect(leaveFor).toHaveBeenCalledWith("/"));
-    expect(postAuthLogin).toHaveBeenCalledWith({ password: "a good password" });
+    expect(postAuthLogin).toHaveBeenCalledWith({
+      name: "keeper",
+      password: "a good password",
+    });
   });
 
-  it("says what the server said when it does not", async () => {
+  it("says what the server said when they do not", async () => {
     postAuthLogin.mockRejectedValue(
-      new ApiError(401, "unauthenticated", "That password is not the one."),
+      new ApiError(
+        401,
+        "unauthenticated",
+        "That name and password do not match.",
+      ),
     );
     render(<Login />);
-    type("not it");
+    type("Name", "keeper");
+    type("Password", "not it");
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
     expect(
-      await screen.findByText("That password is not the one."),
+      await screen.findByText("That name and password do not match."),
     ).toBeTruthy();
     expect(leaveFor).not.toHaveBeenCalled();
   });

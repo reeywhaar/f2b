@@ -21,9 +21,6 @@ const (
 	// LogLevelEnv sets the slog level: debug, info, warn or error.
 	LogLevelEnv = "F2B_LOG_LEVEL"
 
-	// PasswordEnv is the one sign-in there is.
-	PasswordEnv = "ADMIN_PASSWORD"
-
 	// PublicURLEnv is the address a browser opens. Its scheme says whether the session cookie is
 	// Secure: an http one sends it without. An agent access link is made with it. Unset, https is
 	// assumed, which is what a proxy in front serves, and a link takes the address it was asked at.
@@ -52,7 +49,6 @@ type Common struct {
 // Web is what the web reads besides.
 type Web struct {
 	Common
-	Password string
 	// Secure is whether the cookie is sent only over https.
 	Secure bool
 	// PublicURL is F2B_PUBLIC_URL without a slash at its end, or "" when it is unset.
@@ -86,18 +82,7 @@ func LoadWeb() (*Web, error) {
 	if err != nil {
 		return nil, err
 	}
-	w := &Web{
-		Common: common,
-		// Untrimmed: a password may begin or end with a space, and whoever set it meant it.
-		Password: os.Getenv(PasswordEnv),
-		Secure:   true,
-	}
-	if w.Password == "" {
-		return nil, fmt.Errorf("%s is required: it is the password the interface is signed in with", PasswordEnv)
-	}
-	if len(w.Password) < 8 {
-		return nil, fmt.Errorf("%s is %d characters, and it has to be at least 8", PasswordEnv, len(w.Password))
-	}
+	w := &Web{Common: common, Secure: true}
 	if raw := strings.TrimSpace(os.Getenv(PublicURLEnv)); raw != "" {
 		u, err := url.Parse(raw)
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {

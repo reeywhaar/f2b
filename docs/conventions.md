@@ -21,11 +21,15 @@ One name per thing, in identifiers, the API, the docs and the interface.
 | logs | what the engine reads logs from: its read-only mounts and the jails' log directories | `LogPlaces`, `log-files` |
 | ban | an address kept out by a jail, now or in the history | `Ban`, `bans` |
 | version | a hash of a file's content, which a save is made against | `Version`, `VersionOf` |
-| token | an API token: what a script or an agent sends to /api/v1 instead of the password | `Token`, `Tokens` |
+| admin | somebody who may sign in, with a name and a password of their own | `Admin`, `Admins` |
+| link | what lets somebody set a password, once, for a day: the server's own, an invitation or a reset | `LinkAdmin`, `LinkInvitation`, `LinkReset` |
+| invitation | a link an admin or `f2b admin invite` made, letting somebody in as an admin | `Invitation`, `Invite` |
+| session | a browser signed in as an admin, and where it was last used from | `SessionInfo`, `Sessions` |
+| token | an API token: what a script or an agent sends to /api/v1 instead of a password | `Token`, `Tokens` |
 | agent access | a link that shows an agent a temporary token, with a brief on using it | `AgentAccess`, `accessBrief` |
 | scope | what a token may do there: read, or read and write | `ScopeRead`, `ScopeWrite` |
 
-**"User" is not a word here.** There is one password, and whoever has it is signed in.
+**"User" is not a word here.** Whoever signs in is an admin, and every admin may do everything.
 
 ## American spelling
 

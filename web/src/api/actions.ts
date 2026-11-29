@@ -1,13 +1,16 @@
 import { query, request } from "@app/api/transport";
 import type {
+  Admin,
   Applied,
   Ban,
   CurrentBan,
   Engine,
   File,
   FileRef,
+  Invitation,
   Jail,
   Kind,
+  LinkInfo,
   LogDir,
   LogEntry,
   LogPage,
@@ -16,6 +19,7 @@ import type {
   Result,
   Lifetime,
   Scope,
+  SessionInfo,
   Stats,
   Stock,
   Token,
@@ -23,16 +27,67 @@ import type {
 
 /** Named mechanically from the route, so a call site and a handler find each other by grep. */
 
-export const postAuthLogin = (body: { password: string }) =>
+export const postAuthLogin = (body: { name: string; password: string }) =>
   request<void>("/api/auth/login", { method: "POST", body });
 
 export const postAuthLogout = () =>
   request<void>("/api/auth/logout", { method: "POST" });
 
-export const postAuthLogoutEverywhere = () =>
-  request<void>("/api/auth/logout-everywhere", { method: "POST" });
-
 export const getAuthMe = () => request<Me>("/api/auth/me");
+
+/** One's own password, the current one first. Every other session is signed out. */
+export const putAuthPassword = (body: { current: string; password: string }) =>
+  request<void>("/api/auth/password", { method: "PUT", body });
+
+export const getAuthSessions = () =>
+  request<{ sessions: SessionInfo[] }>("/api/auth/sessions");
+
+export const deleteAuthSessionsById = (id: string) =>
+  request<void>(`/api/auth/sessions/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+
+/** Signs out every session of one's own but this browser's. */
+export const deleteAuthSessions = () =>
+  request<void>("/api/auth/sessions", { method: "DELETE" });
+
+export const getAuthAdmins = () =>
+  request<{ admins: Admin[]; invitations: Invitation[] }>("/api/auth/admins");
+
+export const deleteAuthAdminsById = (id: string) =>
+  request<void>(`/api/auth/admins/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+
+/** Takes another admin's password away; link is the one they set a new one from, shown this once. */
+export const postAuthAdminsByIdReset = (id: string) =>
+  request<{ invitation: Invitation; link: string }>(
+    `/api/auth/admins/${encodeURIComponent(id)}/reset`,
+    { method: "POST" },
+  );
+
+/** An invitation, for a name or "" for one the invitee chooses; link is shown this once. */
+export const postAuthInvitations = (body: { name: string }) =>
+  request<{ invitation: Invitation; link: string }>("/api/auth/invitations", {
+    method: "POST",
+    body,
+  });
+
+export const deleteAuthInvitationsById = (id: string) =>
+  request<void>(`/api/auth/invitations/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+
+/** What a link is for, before a password is typed into it. */
+export const postAuthLinkCheck = (body: { token: string }) =>
+  request<LinkInfo>("/api/auth/link/check", { method: "POST", body });
+
+/** Spends a link on a name and a password, and signs in. */
+export const postAuthLink = (body: {
+  token: string;
+  name: string;
+  password: string;
+}) => request<void>("/api/auth/link", { method: "POST", body });
 
 export const getAuthTokens = () =>
   request<{ tokens: Token[] }>("/api/auth/tokens");

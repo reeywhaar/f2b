@@ -9,8 +9,8 @@ publish it to the internet beside Caddy. So the engine and the web are two image
 thing between them is a unix socket in the volume both mount.
 
 The engine trusts whoever connects to the socket, and listens on nothing else. Reaching the
-socket takes the data volume, which is already the configuration, the database and the key that
-signs cookies; checking a second secret there would protect nothing.
+socket takes the data volume, which is already the configuration, the database, the admins and
+the tokens; checking a second secret there would protect nothing.
 
 The web knows nothing of fail2ban. It signs people in, and passes every other `/api` request to
 the socket as it came, minus the cookie. So the API the interface uses is the engine's, and is
@@ -45,7 +45,7 @@ journal: the engine has no systemd, and sshd's jail reads the file rsyslog write
 Read-only is also how the engine tells a log directory from the rest of its container. The filter
 tester, and the list of logs it picks from, read only what is mounted read-only and the
 directories the running jails read logs in, and never `/data`: the tester can read any file it is
-pointed at, an API token that only reads may point it, and `/data` holds the session key and the
+pointed at, an API token that only reads may point it, and `/data` holds the admins and the
 tokens. The engine finds the mounts in `/proc/self/mountinfo` at start, and logs them; it leaves
 out the kernel's, `/run/secrets`, and anything that is `/data` or holds it. A log mounted
 read-write is still read by its jail, and the tester reaches it where a jail reads it.
@@ -158,14 +158,16 @@ history.
 
 ## Every wrong password, and every refused token, is one line, for fail2ban
 
-The web bans nobody itself. Each refused password, each refused API token, and each agent access
-link that shows nothing, is logged as
+The web bans nobody itself. Each refused password, each refused API token, and each link that
+works no longer, or never did, an admin's or an agent's, is logged as
 
 ```
-{"time":"…","level":"WARN","msg":"password refused","ip":"203.0.113.7"}
+{"time":"…","level":"WARN","msg":"password refused","ip":"203.0.113.7","via":"sign-in"}
 {"time":"…","level":"WARN","msg":"token refused","ip":"203.0.113.7"}
 {"time":"…","level":"WARN","msg":"link refused","ip":"203.0.113.7"}
 ```
+
+`via` says where a password was tried: `sign-in`, or `current password` when changing one's own.
 
 and a jail on the web's own log does the rest:
 
@@ -189,10 +191,10 @@ maxretry  = 5
 bantime   = 1d
 ```
 
-The line names the address and nothing else: a password typed into the wrong field is common
-enough that logging what was typed would log passwords, and a token pasted wrong is most of a
-token. Sign-ins are also limited to five quick attempts an address, and thirty across all of them;
-refused tokens and links spend the same five.
+The line names the address and nothing else, not even the name tried: a password typed into the
+wrong field is common enough that logging what was typed would log passwords, and a token pasted
+wrong is most of a token. Sign-ins are also limited to five quick attempts an address, five a name,
+and thirty across all of them; refused tokens and links spend the same five an address.
 
 ## The caller is the first X-Forwarded-For hop that is not a trusted proxy
 
@@ -207,16 +209,78 @@ spaces. `private`, the default, is 10/8, 172.16/12, 192.168/16, fc00::/7 and loo
 Caddy on the same Docker network. Behind a CDN, an iptables ban does nothing — the address never
 connects to this host — and a jail there needs the CDN's own ban action.
 
-## The session is a signed cookie, and nothing is stored per sign-in
+## An admin exists because somebody with the log opened a link
 
-A cookie says when it ends, thirty days on and moved on by a visit each day, and carries a MAC
-over that and the password, under a key in `/data/session.key`. So there is no session table and
-no database of the web's own. Changing `ADMIN_PASSWORD` signs every browser out; so does Sign
-out everywhere, which replaces the key.
+When nobody can sign in, a new data directory or the last admin with a password gone, the web
+logs a link at startup:
+
+```sh
+docker logs f2b-web
+```
+
+```
+{"level":"INFO","msg":"no admin yet: open this link to make one","link":"https://f2b.example.com/password#…",…}
+```
+
+It asks for a name and a password, signs in with them, and admins are invited from there. A name
+that already exists is given the password and signed out everywhere, which is also how somebody
+locked out gets back in:
+
+```sh
+docker exec f2b-web f2b admin reset
+```
+
+prints a new one. Every link works once, for a day, and a new one of these ends the one before.
+This is the one place a link is logged: the startup line is the only way into a new instance.
+`F2B_PUBLIC_URL` is what the link starts with; unset, it is the path alone, for this server's
+address.
+
+## A link's token is in the fragment
+
+Every link opens `/password#…`, whatever it is for, so a link says nothing about which. Everything
+after `#` stays in the browser and no request carries it; a proxy's access log records URLs whole,
+so a `?token=` would sit in it, live, until somebody used the link. The page posts the token in a
+body: first to ask what the link is for, so a dead one says so before a password is typed into it,
+then with the name and password, to spend it.
+
+## Every other admin is invited, and sets their own password
+
+Invite, under Config → Admins, answers with a link good for a day, shown once to whoever made
+it. A name may be given; otherwise whoever opens the link chooses one nobody has. Either way they
+choose the password, and are signed in. `f2b admin invite [name]` makes the same link from a shell.
+
+Reset password, on another admin's row, takes their password away and ends their sessions at
+once, for a password somebody else may know, and answers with a link they set a new one from; so
+does `f2b admin reset <name>`. One's own password is changed with the current one instead: being
+signed in is not knowing it, and that keeps a borrowed browser from becoming a taken admin.
+
+A reset link that lapses unused leaves the admin locked out until another makes a new one. Only
+admins with a password count as a way in: the last of them cannot be deleted, and with none the
+startup line offers a link again. Deleting an admin also ends the invitations they made.
+
+## admins.json is the web's, and written beside it
+
+The admins, their links and their sessions are `/data/admins.json`: each password as its bcrypt,
+each link's token and each session's cookie as a SHA-256 digest, so the file read by somebody
+else signs nobody in. The web writes it, and so does `f2b admin …` in a shell beside it; each
+change takes a lock on `admins.json.lock` and reads the file again if the other wrote it since.
+The demo's stand-in engine writes it once, making `demo` when nobody can sign in.
+
+## A session is a cookie the web looks up, and its admin sees where it is
+
+A sign-in is a random cookie, which the web finds by its digest. It lasts thirty days from the
+last visit, and a visit moves that on, and notes the address and the browser it came from, an hour
+after the last one that did, or at once from another address. Signing in also ends the session
+the browser came with.
+
+Config → Signing in lists the admin's own sessions, the one used last first: the browser and the
+platform guessed from its user agent, the agent itself, the address it was last used from, as
+fail2ban would name it, and when. Each signs out on its own, this one too, and Sign out
+everywhere else ends the rest. Changing one's password ends every session but the one changing it.
 
 ## An API token is a second way in, to /api/v1 only, and the engine decides what it may do
 
-A script or an agent gets a token from Config rather than the password. The web issues it, shows
+A script or an agent gets a token from Config rather than an admin's password. The web issues it, shows
 it once, and keeps a digest of it in `/data/tokens.json`, which only the web writes; the file is
 no use to whoever reads it. A token is `f2b_`, an id that finds it, and a secret checked against
 the digest.

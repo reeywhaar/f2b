@@ -48,7 +48,8 @@ const TIMEOUT = Number(process.env.TIMEOUT ?? 30);
 
 // The moment the demo is stilled at, and the moment the page's clock starts from on every load.
 const MOMENT = "2026-03-14T15:00:00Z";
-const PASSWORD = "demodemo";
+// The admin the stand-in engine makes, which nothing else does.
+const ADMIN = { name: "demo", password: "demodemo" };
 
 // Names for what is started here, unique to the run so two never trip over each other.
 const name = `f2b-shots-${randomBytes(3).toString("hex")}`;
@@ -185,7 +186,7 @@ await browser.send("Emulation.setUserAgentOverride", { userAgent: agent });
 step(`signing in at ${BASE}`);
 await browser.load(`${BASE}/login`);
 const status = await browser.eval(
-  `fetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: ${JSON.stringify(PASSWORD)} }) }).then((r) => r.status)`,
+  `fetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(${JSON.stringify(ADMIN)}) }).then((r) => r.status)`,
 );
 if (status !== 204) die(`signing in answered ${status}`);
 

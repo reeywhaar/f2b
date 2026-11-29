@@ -145,6 +145,43 @@ the logs, or not there, is `404`.
 An entry is `{name, path, dir, size, modified, jails, source}`: `jails` the running jails that
 read it, `modified` Unix seconds.
 
+## Signing in, admins and sessions
+
+The web's own, under `/api/auth`, in the same shapes; never passed to the engine, and never taken
+with a token. A wrong password, a dead link and too many tries are the refusals above: `401`, `404`
+and `429 rate_limited`.
+
+`POST /api/auth/login` `{name, password}` — `204`, and the session cookie.
+`POST /api/auth/logout` — `204`; this session ends.
+`GET /api/auth/me` — `{ok, version, label, admin: {id, name}}`.
+`PUT /api/auth/password` `{current, password}` — `204`. Every other session of the admin's ends;
+a wrong `current` is `400`. A password is 8 to 72 bytes.
+
+`GET /api/auth/sessions` — `{sessions: [{id, current, ip, device, userAgent, created, lastSeen,
+expires}]}`, the signed-in admin's own, the one used last first. `ip` and `userAgent` are where
+it was last used from; `device` is a guess from the agent, as `Safari on iPhone`.
+`DELETE /api/auth/sessions/{id}` — `204`, this one too. `DELETE /api/auth/sessions` — `204`,
+every one but this.
+
+`GET /api/auth/admins` — `{admins: [{id, name, created, hasPassword, lastSeen}], invitations:
+[{id, kind, name, by, created, expires}]}`: admins by name, and the links that still work, newest
+first. `kind` is `invitation` or `reset`; `name` is who it is for, `""` for an invitation whose
+invitee chooses; `by` is who made it, `""` from the command line.
+`POST /api/auth/invitations` `{name}` — `201 {invitation, link}`; `name` may be `""`. `link` is in
+this answer and nowhere else.
+`POST /api/auth/admins/{id}/reset` — `201 {invitation, link}`: their password and sessions end
+now. Not one's own, which is `400`.
+`DELETE /api/auth/invitations/{id}` — `204`.
+`DELETE /api/auth/admins/{id}` — `204`, with their sessions and the links they made or that were
+for them. The last admin with a password is `409`.
+
+A link is `/password#<token>`. Its page asks first, then spends it, signed in or not:
+
+`POST /api/auth/link/check` `{token}` — `{kind, name, expires}`: `kind` is `admin`, `invitation`
+or `reset`, and `name` who it is for, `""` when the page asks for one.
+`POST /api/auth/link` `{token, name, password}` — `204`, and the session cookie; `name` is read
+only when the link asks for one. An invitation for a name somebody has is `409`.
+
 ## /api/v1, for scripts and agents
 
 Tokens are the web's, issued to a signed-in browser and never to a token:

@@ -35,8 +35,20 @@ const usage = `usage: f2b <command>
   demo                a stand-in engine with invented jails and bans, for ./run_demo.sh
   healthcheck engine  ask the running engine whether it and fail2ban are well
   healthcheck web     ask the running web whether it is well
+  admin reset         print a link that makes an admin, or sets an existing admin's password
+  admin reset <name>  take that admin's password away, and print the link they set a new one from
+  admin invite [name] print a link letting somebody in as an admin, under that name or one they choose
   version             print the version this binary was built from
+
+The admin commands are run in the web's container, beside the server, as
+docker exec f2b-web f2b admin reset.
 `
+
+// The demo's admin, which nothing but `f2b demo` makes.
+const (
+	DemoAdmin    = "demo"
+	DemoPassword = "demodemo"
+)
 
 // Execute runs the command line and returns a process exit code.
 func Execute(args []string) int {
@@ -54,6 +66,8 @@ func Execute(args []string) int {
 		err = runDemo()
 	case args[0] == "healthcheck" && len(args) == 2 && (args[1] == "engine" || args[1] == "web"):
 		err = healthcheck(args[1])
+	case args[0] == "admin" && len(args) >= 2 && len(args) <= 3 && (args[1] == "reset" || args[1] == "invite"):
+		err = adminLink(args[1], args[2:])
 	case args[0] == "version" && len(args) == 1:
 		fmt.Println(app.Version)
 	case args[0] == "help" || args[0] == "-h" || args[0] == "--help":
@@ -185,8 +199,12 @@ func runWeb() error {
 	if !cfg.Secure {
 		log.Warn("the public url is http, so the session cookie goes without Secure")
 	}
-	sessions, err := webui.NewSessions(cfg.Layout.SessionKey, cfg.Password, cfg.Secure)
+	admins, err := webui.OpenAdmins(cfg.Layout.Admins)
 	if err != nil {
+		return err
+	}
+	defer admins.Close()
+	if err := firstRun(admins, cfg, log); err != nil {
 		return err
 	}
 	tokens, err := webui.OpenTokens(cfg.Layout.Tokens)
@@ -199,7 +217,7 @@ func runWeb() error {
 	}
 	srv := &http.Server{
 		Addr:              app.ListenAddr,
-		Handler:           webui.New(cfg, log, sessions, tokens, spa),
+		Handler:           webui.New(cfg, log, admins, tokens, spa),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
@@ -261,8 +279,92 @@ func runDemo() error {
 	if err != nil {
 		return err
 	}
+	// The demo's sign-in, which the README can say: made when nobody can sign in, so an admin
+	// made in the demo since is left as it is.
+	admins, err := webui.OpenAdmins(cfg.Layout.Admins)
+	if err != nil {
+		return err
+	}
+	made, err := admins.Seed(DemoAdmin, DemoPassword)
+	admins.Close()
+	if err != nil {
+		return err
+	}
+	if made {
+		log.Info("the demo's admin made", "name", DemoAdmin, "password", DemoPassword)
+	}
 	log.Info("f2b demo engine started", "version", app.Version, "data", cfg.Layout.Data, "socket", cfg.Layout.Socket)
 	return serveSocket(ctx, cfg.Layout.Socket, srv, log)
+}
+
+// firstRun logs a link that makes an admin when nobody can sign in: a new data directory, or the
+// last admin with a password gone. Every start makes a new one, and the one before stops working.
+// The one place a link is logged: the only way into a new instance is somebody with its log.
+func firstRun(admins *webui.Admins, cfg *config.Web, log *slog.Logger) error {
+	can, err := admins.CanSignIn()
+	if err != nil || can {
+		return err
+	}
+	token, expires, err := admins.AdminLink()
+	if err != nil {
+		return err
+	}
+	attrs := []any{"link", cfg.PublicURL + webui.LinkPath(token), "expires", time.Unix(expires, 0).UTC().Format(time.RFC3339)}
+	if cfg.PublicURL == "" {
+		attrs = append(attrs, "note", config.PublicURLEnv+" is unset: open it at this server's address")
+	}
+	log.Info("no admin yet: open this link to make one", attrs...)
+	return nil
+}
+
+// adminLink is `f2b admin reset [name]` and `f2b admin invite [name]`: how somebody with a shell
+// gets in, or lets somebody in, when nobody signed in can. It writes admins.json beside the
+// running web, which reads it again. A token is readable this once, so a lost link is made again
+// rather than found.
+func adminLink(what string, args []string) error {
+	cfg, err := config.LoadWeb()
+	if err != nil {
+		return err
+	}
+	admins, err := webui.OpenAdmins(cfg.Layout.Admins)
+	if err != nil {
+		return err
+	}
+	defer admins.Close()
+	name := ""
+	if len(args) == 1 {
+		name = args[0]
+	}
+	var (
+		token   string
+		expires int64
+		note    string
+	)
+	switch {
+	case what == "reset" && name == "":
+		token, expires, err = admins.AdminLink()
+		note = "it makes an admin, or sets an existing admin's password; any earlier such link no longer works"
+	case what == "reset":
+		var inv webui.Invitation
+		token, inv, err = admins.ResetNamed(name)
+		expires, note = inv.Expires, inv.Name+"'s password no longer works, and their sessions have ended"
+	default:
+		var inv webui.Invitation
+		token, inv, err = admins.Invite(webui.Admin{}, name)
+		expires, note = inv.Expires, "it lets somebody in as an admin, under a name they choose"
+		if inv.Name != "" {
+			note = "it lets somebody in as the admin " + inv.Name
+		}
+	}
+	if err != nil {
+		return err
+	}
+	fmt.Println(cfg.PublicURL + webui.LinkPath(token))
+	fmt.Fprintf(os.Stderr, "good until %s, once; %s\n", time.Unix(expires, 0).UTC().Format(time.RFC3339), note)
+	if cfg.PublicURL == "" {
+		fmt.Fprintf(os.Stderr, "%s is unset: open it at this server's address\n", config.PublicURLEnv)
+	}
+	return nil
 }
 
 // healthcheck is what HEALTHCHECK runs: a second process asking the first, so the image needs

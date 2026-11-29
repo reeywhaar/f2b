@@ -5,7 +5,12 @@ import { Header } from "@app/islands/app/Header";
 import { mount } from "@app/test/harness";
 
 vi.mock("@app/api/actions", () => ({
-  getAuthMe: async () => ({ ok: true, version: "dev", label: "lighthouse" }),
+  getAuthMe: async () => ({
+    ok: true,
+    version: "dev",
+    label: "lighthouse",
+    admin: { id: "k", name: "keeper" },
+  }),
   getEngine: async () => ({
     version: "dev",
     fail2ban: {
@@ -18,7 +23,6 @@ vi.mock("@app/api/actions", () => ({
     },
   }),
   postAuthLogout: vi.fn(),
-  postAuthLogoutEverywhere: vi.fn(),
 }));
 
 describe("the header", () => {

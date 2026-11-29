@@ -389,7 +389,7 @@ func (t *Tokens) Verify(text string) (Token, bool) {
 	return Token{}, false
 }
 
-// write puts list on disk whole, beside the file and then over it, as the session key is.
+// write puts list on disk whole, beside the file and then over it.
 func (t *Tokens) write(list []Token) error {
 	b, err := json.MarshalIndent(list, "", "  ")
 	if err != nil {

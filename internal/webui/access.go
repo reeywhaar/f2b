@@ -30,7 +30,7 @@ func (s *Server) agentAccess(w http.ResponseWriter, r *http.Request) {
 		reply.Refuse(w, http.StatusInternalServerError, reply.CodeInternal, "The token could not be written down, so no link was made.")
 		return
 	}
-	s.log.Info("agent access issued", "name", tok.Name, "scope", tok.Scope, "ip", s.clientIP(r))
+	s.log.Info("agent access issued", "name", tok.Name, "scope", tok.Scope, "by", callerOf(r).admin.Name, "ip", s.clientIP(r))
 	reply.JSON(w, http.StatusCreated, map[string]any{
 		"url": s.base(r) + "/agent-access/" + code, "token": tok, "linkEnds": ends,
 	})

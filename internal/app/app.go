@@ -45,20 +45,21 @@ type Layout struct {
 	Log string
 	// Socket is the engine's API, which the web reaches across the two containers.
 	Socket string
-	// SessionKey signs the web's cookies.
-	SessionKey string
+	// Admins are who signs in to the web, the links they set a password from, and their
+	// sessions: a bcrypt of each password and a digest of each link and cookie, never one.
+	Admins string
 	// Tokens are the API tokens the web has issued: a digest of each, never the token.
 	Tokens string
 }
 
 func LayoutOf(data string) Layout {
 	return Layout{
-		Data:       data,
-		Config:     filepath.Join(data, "fail2ban"),
-		Database:   filepath.Join(data, "fail2ban.sqlite3"),
-		Log:        filepath.Join(data, "fail2ban.log"),
-		Socket:     filepath.Join(data, "engine.sock"),
-		SessionKey: filepath.Join(data, "session.key"),
-		Tokens:     filepath.Join(data, "tokens.json"),
+		Data:     data,
+		Config:   filepath.Join(data, "fail2ban"),
+		Database: filepath.Join(data, "fail2ban.sqlite3"),
+		Log:      filepath.Join(data, "fail2ban.log"),
+		Socket:   filepath.Join(data, "engine.sock"),
+		Admins:   filepath.Join(data, "admins.json"),
+		Tokens:   filepath.Join(data, "tokens.json"),
 	}
 }

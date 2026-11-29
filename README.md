@@ -18,7 +18,9 @@ the browser; a change is tried on fail2ban before it is saved, and fail2ban relo
 - **The history**: bans per day by jail, the most banned addresses, every ban fail2ban's
   database holds, for ninety days unless fail2ban.local says otherwise.
 - **fail2ban's log**, following along.
-- **One password**, from the environment. Every wrong one is a line for fail2ban to read.
+- **Admins**, each with a name and a password of their own: the first from a link in the log, the
+  rest invited, with a link good for a day. Each sees where they are signed in, and from which
+  address, and signs out there. Every wrong password is a line for fail2ban to read.
 - **API tokens for scripts and agents**, issued in Config, each reading or reading and writing,
   each ending after a lifetime and after a time unused: for `/api/v1`, the same engine in
   JSON:API, described by an OpenAPI document at `/api/v1/openapi.json`.
@@ -90,7 +92,7 @@ services:
     container_name: f2b-web
     restart: unless-stopped
     environment:
-      ADMIN_PASSWORD: … # openssl rand -base64 24
+      F2B_PUBLIC_URL: https://f2b.example.com
       F2B_LABEL: web-1 # optional: which server this is, in the header
     volumes:
       - data:/data
@@ -109,21 +111,31 @@ networks:
 
 ```sh
 docker compose up -d
+docker compose logs web
 ```
 
-Open it, sign in with the password, and add jails under Config: a jail names a log, a filter,
-and what a ban does. [docs/deploy.md](docs/deploy.md) has the rest: where the files go, which
+The log has a link. Open it and choose the first admin's name and password; then add jails under
+Config: a jail names a log, a filter, and what a ban does. Others are invited under Config →
+Admins. [docs/deploy.md](docs/deploy.md) has the rest: where the files go, which
 ban action blocks a container, a jail for this interface's own sign-in, and moving from
 linuxserver/fail2ban.
 
 | variable | read by | |
 | --- | --- | --- |
-| `ADMIN_PASSWORD` | web | *required.* At least 8 characters. Changing it signs every browser out |
-| `F2B_PUBLIC_URL` | web | where the interface is opened: an `http://` one sends the cookie without Secure, and agent access links are made with it, or else with the address the browser used |
+| `F2B_PUBLIC_URL` | web | where the interface is opened: an `http://` one sends the cookie without Secure, and the links the web makes are made with it, or else with the address the browser used |
 | `F2B_TRUSTED_PROXIES` | web | whose `X-Forwarded-For` is believed; `private` by default |
 | `F2B_LABEL` | web | names this server in the header and the tab's title, for telling several apart |
 | `F2B_DATA_DIR` | both | the shared directory; `/data` by default |
 | `F2B_LOG_LEVEL` | both | `debug`, `info`, `warn` or `error` |
+
+Locked out, or letting somebody in without signing in, a shell on the server makes a link, good
+for a day, once:
+
+```sh
+docker exec f2b-web f2b admin reset           # makes an admin, or sets an existing admin's password
+docker exec f2b-web f2b admin reset <name>    # takes that admin's password away, for a new one
+docker exec f2b-web f2b admin invite [name]   # lets somebody in, under that name or one they choose
+```
 
 ## The data directory
 
@@ -133,7 +145,7 @@ linuxserver/fail2ban.
   fail2ban.sqlite3    fail2ban's database: its bans, and their history
   fail2ban.log        fail2ban's log, as the engine captured it
   engine.sock         the engine's API, which the web reaches
-  session.key         what signs the sign-in cookie
+  admins.json         the admins, their links and sessions: passwords as bcrypt, the rest as digests
   tokens.json         the API tokens issued, as digests
 ```
 
@@ -148,8 +160,8 @@ whenever fail2ban starts or reloads, and the interface's Restart does that.
 
 builds the web image and runs it against `f2b demo`, a stand-in engine with six invented jails,
 ninety days of invented bans and logs that the filters match, banning somebody new every half
-minute. Open <http://f2b.localhost:8080>; the password is **demodemo**. Ctrl-C stops it;
-`--fresh` signs every browser out. `F2B_DEMO_AT=2026-03-14T15:00:00Z ./run_demo.sh` stills it at
+minute. Open <http://f2b.localhost:8080> and sign in as **demo**, password **demodemo**. Ctrl-C
+stops it; `--fresh` signs every browser out. `F2B_DEMO_AT=2026-03-14T15:00:00Z ./run_demo.sh` stills it at
 that moment instead: the same jails, bans and logs every run, and nothing happening, which is what
 the screenshots are taken from. Everything is real but fail2ban: the files are edited on disk,
 the history is read from a database in fail2ban's own shape, and only the jails, the bans and
@@ -169,7 +181,7 @@ From a checkout, against the stand-in engine, with the data in `private/demo/dat
 ```sh
 npm --prefix web run build
 F2B_DATA_DIR=$PWD/private/demo/data go run . demo &
-F2B_DATA_DIR=$PWD/private/demo/data ADMIN_PASSWORD=demodemo F2B_PUBLIC_URL=http://localhost go run . web
+F2B_DATA_DIR=$PWD/private/demo/data F2B_PUBLIC_URL=http://localhost go run . web
 ```
 
 `npm --prefix web run dev` serves the interface with reloading and sends `/api` to port 80.
@@ -182,12 +194,12 @@ docker build --target engine -t f2b-engine:smoke . && IMAGE=f2b-engine:smoke .gi
 ```
 
 ```
-main.go             the command line: engine, web, demo, healthcheck
+main.go             the command line: engine, web, demo, healthcheck, admin
 internal/
   engine/           fail2ban supervised, its configuration composed, the API, the log
   f2bsock/          fail2ban's own socket protocol, pickles and all
   history/          fail2ban's database, read
-  webui/            the sign-in, the cookie, the way through to the engine, the bundle
+  webui/            admins, their links and sessions, tokens, the way through to the engine, the bundle
   demo/             the stand-in engine
   config/ app/      the environment, and what is fixed
 web/                the interface: React, Tailwind, prism-code-editor

@@ -14,11 +14,19 @@ import (
 	"testing/fstest"
 	"time"
 
+	"golang.org/x/crypto/bcrypt"
+
 	"f2b/internal/app"
 	"f2b/internal/config"
 )
 
-const password = "correct horse"
+// The admin every server here starts with.
+const (
+	keeper   = "keeper"
+	password = "correct horse"
+)
+
+func init() { bcryptCost = bcrypt.MinCost }
 
 func server(t *testing.T) (*Server, *bytes.Buffer, string) {
 	t.Helper()
@@ -30,13 +38,16 @@ func server(t *testing.T) (*Server, *bytes.Buffer, string) {
 	proxies, _ := config.ParseProxies("private")
 	cfg := &config.Web{
 		Common:         config.Common{Layout: app.LayoutOf(dir)},
-		Password:       password,
 		Secure:         true,
 		TrustedProxies: proxies,
 		Label:          "lighthouse",
 	}
-	sessions, err := NewSessions(cfg.Layout.SessionKey, password, true)
+	admins, err := OpenAdmins(cfg.Layout.Admins)
 	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { admins.Close() })
+	if _, err := admins.Seed(keeper, password); err != nil {
 		t.Fatal(err)
 	}
 	spa, err := NewSPA(fstest.MapFS{
@@ -51,7 +62,7 @@ func server(t *testing.T) (*Server, *bytes.Buffer, string) {
 		t.Fatal(err)
 	}
 	var logs bytes.Buffer
-	return New(cfg, slog.New(slog.NewJSONHandler(&logs, nil)), sessions, tokens, spa), &logs, dir
+	return New(cfg, slog.New(slog.NewJSONHandler(&logs, nil)), admins, tokens, spa), &logs, dir
 }
 
 func send(s *Server, method, path, body string, cookies ...*http.Cookie) *httptest.ResponseRecorder {
@@ -71,25 +82,49 @@ func send(s *Server, method, path, body string, cookies ...*http.Cookie) *httpte
 
 func signIn(t *testing.T, s *Server) *http.Cookie {
 	t.Helper()
-	rec := send(s, "POST", "/api/auth/login", `{"password":"`+password+`"}`)
+	return signInAs(t, s, keeper, password)
+}
+
+func signInAs(t *testing.T, s *Server, name, pw string) *http.Cookie {
+	t.Helper()
+	rec := send(s, "POST", "/api/auth/login", `{"name":"`+name+`","password":"`+pw+`"}`)
 	if rec.Code != http.StatusNoContent {
-		t.Fatalf("sign-in answered %d %s", rec.Code, rec.Body)
+		t.Fatalf("sign-in as %s answered %d %s", name, rec.Code, rec.Body)
 	}
-	return rec.Result().Cookies()[0]
+	return cookieOf(t, rec)
+}
+
+// cookieOf is the session cookie an answer set.
+func cookieOf(t *testing.T, rec *httptest.ResponseRecorder) *http.Cookie {
+	t.Helper()
+	for _, c := range rec.Result().Cookies() {
+		if c.Name == CookieName && c.Value != "" {
+			return c
+		}
+	}
+	t.Fatalf("no session cookie was set: %v", rec.Result().Cookies())
+	return nil
 }
 
 func TestAWrongPasswordIsLoggedWithTheCallersAddressForFail2ban(t *testing.T) {
 	s, logs, _ := server(t)
-	rec := send(s, "POST", "/api/auth/login", `{"password":"nope"}`)
-	if rec.Code != http.StatusUnauthorized {
-		t.Fatalf("answered %d", rec.Code)
-	}
-	line := logs.String()
-	if !strings.Contains(line, `"msg":"password refused","ip":"203.0.113.50"`) {
-		t.Fatalf("logged %s", line)
-	}
-	if strings.Contains(line, "nope") {
-		t.Fatal("the password tried was logged")
+	for _, body := range []string{
+		`{"name":"keeper","password":"nope nope"}`,
+		`{"name":"nobody","password":"nope nope"}`,
+	} {
+		logs.Reset()
+		rec := send(s, "POST", "/api/auth/login", body)
+		if rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), "That name and password do not match.") {
+			t.Fatalf("%s answered %d %s", body, rec.Code, rec.Body)
+		}
+		line := logs.String()
+		if !strings.Contains(line, `"msg":"password refused","ip":"203.0.113.50","via":"sign-in"`) {
+			t.Fatalf("logged %s", line)
+		}
+		// Not the password, and not the name, which is now and then a password in the wrong field.
+		if strings.Contains(line, "nope") || strings.Contains(line, "keeper") || strings.Contains(line, "nobody") {
+			t.Fatalf("what was typed was logged: %s", line)
+		}
 	}
 }
 
@@ -121,39 +156,30 @@ func TestAForgedOrExpiredCookieIsRefused(t *testing.T) {
 	if rec := send(s, "GET", "/api/auth/me", "", &forged); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("a forged cookie answered %d", rec.Code)
 	}
-	s.sessions.now = func() time.Time { return time.Now().Add(sessionLife + time.Minute) }
+	s.admins.now = func() time.Time { return time.Now().Add(sessionLife + time.Minute) }
 	if rec := send(s, "GET", "/api/auth/me", "", cookie); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("an expired cookie answered %d", rec.Code)
 	}
 }
 
-func TestSigningOutEverywhereEndsEverySession(t *testing.T) {
+func TestSigningOutEndsTheSessionAndNoOther(t *testing.T) {
 	s, _, _ := server(t)
 	one, two := signIn(t, s), signIn(t, s)
-	if rec := send(s, "POST", "/api/auth/logout-everywhere", "", one); rec.Code != http.StatusNoContent {
+	rec := send(s, "POST", "/api/auth/logout", "", one)
+	if rec.Code != http.StatusNoContent {
 		t.Fatalf("answered %d", rec.Code)
 	}
-	if rec := send(s, "GET", "/api/auth/me", "", two); rec.Code != http.StatusUnauthorized {
+	if rec := send(s, "GET", "/api/auth/me", "", one); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("the session signed out answered %d", rec.Code)
+	}
+	if rec := send(s, "GET", "/api/auth/me", "", two); rec.Code != http.StatusOK {
 		t.Fatalf("another browser's session answered %d", rec.Code)
-	}
-}
-
-func TestAChangedPasswordEndsEverySession(t *testing.T) {
-	s, _, dir := server(t)
-	cookie := signIn(t, s)
-	other, err := NewSessions(filepath.Join(dir, "session.key"), "another password", true)
-	if err != nil {
-		t.Fatal(err)
-	}
-	s.sessions = other
-	if rec := send(s, "GET", "/api/auth/me", "", cookie); rec.Code != http.StatusUnauthorized {
-		t.Fatalf("answered %d", rec.Code)
 	}
 }
 
 func TestACrossSiteWriteIsRefused(t *testing.T) {
 	s, _, _ := server(t)
-	req := httptest.NewRequest("POST", "/api/auth/login", strings.NewReader(`{"password":"x"}`))
+	req := httptest.NewRequest("POST", "/api/auth/login", strings.NewReader(`{"name":"keeper","password":"x"}`))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Sec-Fetch-Site", "cross-site")
 	rec := httptest.NewRecorder()

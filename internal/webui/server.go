@@ -7,8 +7,6 @@ package webui
 import (
 	"cmp"
 	"context"
-	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -28,32 +26,34 @@ import (
 // Server holds what every handler needs. Rate limiters belong on it, not at package level: two
 // instances in one process would otherwise share one budget.
 type Server struct {
-	cfg      *config.Web
-	log      *slog.Logger
-	sessions *Sessions
-	tokens   *Tokens
-	spa      *SPA
-	engine   *httputil.ReverseProxy
-	mux      *http.ServeMux
+	cfg    *config.Web
+	log    *slog.Logger
+	admins *Admins
+	tokens *Tokens
+	spa    *SPA
+	engine *httputil.ReverseProxy
+	mux    *http.ServeMux
 
-	loginAll *limiter
-	loginIP  *limiter
+	loginAll  *limiter
+	loginIP   *limiter
+	loginName *limiter
 }
 
 // engineTimeout is how long an answer from the engine is waited for. A save reloads fail2ban,
 // which with many jails takes a while.
 const engineTimeout = 3 * time.Minute
 
-func New(cfg *config.Web, log *slog.Logger, sessions *Sessions, tokens *Tokens, spa *SPA) *Server {
+func New(cfg *config.Web, log *slog.Logger, admins *Admins, tokens *Tokens, spa *SPA) *Server {
 	s := &Server{
-		cfg:      cfg,
-		log:      log,
-		sessions: sessions,
-		tokens:   tokens,
-		spa:      spa,
-		mux:      http.NewServeMux(),
-		loginAll: newLimiter(30, 2*time.Second),
-		loginIP:  newLimiter(5, 20*time.Second),
+		cfg:       cfg,
+		log:       log,
+		admins:    admins,
+		tokens:    tokens,
+		spa:       spa,
+		mux:       http.NewServeMux(),
+		loginAll:  newLimiter(30, 2*time.Second),
+		loginIP:   newLimiter(5, 20*time.Second),
+		loginName: newLimiter(5, 12*time.Second),
 	}
 	socket := cfg.Layout.Socket
 	s.engine = &httputil.ReverseProxy{
@@ -90,8 +90,20 @@ func New(cfg *config.Web, log *slog.Logger, sessions *Sessions, tokens *Tokens, 
 	})
 	s.mux.HandleFunc("POST /api/auth/login", s.login)
 	s.mux.Handle("POST /api/auth/logout", s.requireSession(s.logout))
-	s.mux.Handle("POST /api/auth/logout-everywhere", s.requireSession(s.logoutEverywhere))
 	s.mux.Handle("GET /api/auth/me", s.requireSession(s.me))
+	s.mux.Handle("PUT /api/auth/password", s.requireSession(s.changePassword))
+	s.mux.Handle("GET /api/auth/sessions", s.requireSession(s.listSessions))
+	s.mux.Handle("DELETE /api/auth/sessions/{id}", s.requireSession(s.endSession))
+	s.mux.Handle("DELETE /api/auth/sessions", s.requireSession(s.endOtherSessions))
+	// Admins are let in and seen to by a signed-in browser, never by a token.
+	s.mux.Handle("GET /api/auth/admins", s.requireSession(s.listAdmins))
+	s.mux.Handle("DELETE /api/auth/admins/{id}", s.requireSession(s.deleteAdmin))
+	s.mux.Handle("POST /api/auth/admins/{id}/reset", s.requireSession(s.resetAdmin))
+	s.mux.Handle("POST /api/auth/invitations", s.requireSession(s.invite))
+	s.mux.Handle("DELETE /api/auth/invitations/{id}", s.requireSession(s.revokeInvitation))
+	// What a link's page asks, with the link's token for its whole sign-in.
+	s.mux.HandleFunc("POST /api/auth/link/check", s.checkLink)
+	s.mux.HandleFunc("POST /api/auth/link", s.useLink)
 	// Tokens are made and ended by a signed-in browser, never by a token.
 	s.mux.Handle("GET /api/auth/tokens", s.requireSession(s.listTokens))
 	s.mux.Handle("POST /api/auth/tokens", s.requireSession(s.issueToken))
@@ -105,69 +117,6 @@ func New(cfg *config.Web, log *slog.Logger, sessions *Sessions, tokens *Tokens, 
 	s.mux.Handle("/api/", s.requireSession(s.engine.ServeHTTP))
 	s.mux.Handle("/", s.gate(spa))
 	return s
-}
-
-// login checks the password the environment names, and issues a cookie.
-//
-// Two buckets, with two jobs: the global one bounds how fast anybody guesses at all, and the
-// per-address one stops one caller working through a list.
-func (s *Server) login(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		Password string `json:"password"`
-	}
-	if !reply.Decode(w, r, &req) {
-		return
-	}
-	ip := s.clientIP(r)
-	if !s.loginAll.allow("") || !s.loginIP.allow(ip) {
-		reply.Refuse(w, http.StatusTooManyRequests, reply.CodeRateLimited, "Too many sign-in attempts. Wait a minute.")
-		return
-	}
-	// Compared over digests, so how long a refusal takes says nothing of the password's length.
-	x, y := sha256.Sum256([]byte(req.Password)), sha256.Sum256([]byte(s.cfg.Password))
-	if subtle.ConstantTimeCompare(x[:], y[:]) != 1 {
-		// One line per wrong password, for fail2ban; see docs/deploy.md. Never the password.
-		s.log.Warn("password refused", "ip", ip)
-		reply.Refuse(w, http.StatusUnauthorized, reply.CodeUnauthenticated, "That password is not the one.")
-		return
-	}
-	s.sessions.Issue(w)
-	s.log.Info("signed in", "ip", ip)
-	w.WriteHeader(http.StatusNoContent)
-}
-
-func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
-	s.sessions.Clear(w)
-	w.WriteHeader(http.StatusNoContent)
-}
-
-func (s *Server) logoutEverywhere(w http.ResponseWriter, r *http.Request) {
-	if err := s.sessions.Rotate(); err != nil {
-		s.log.Error("the session key could not be replaced", "error", err.Error())
-		reply.Refuse(w, http.StatusInternalServerError, reply.CodeInternal, "The session key could not be replaced, so nobody was signed out.")
-		return
-	}
-	s.sessions.Clear(w)
-	s.log.Info("every browser signed out", "ip", s.clientIP(r))
-	w.WriteHeader(http.StatusNoContent)
-}
-
-func (s *Server) me(w http.ResponseWriter, r *http.Request) {
-	reply.JSON(w, http.StatusOK, map[string]any{"ok": true, "version": app.Version, "label": s.cfg.Label})
-}
-
-// requireSession admits a request that carries a live session, and nothing else.
-//
-// Never a redirect: a 302 to an HTML page is the least useful thing a fetch can receive. The
-// island reads the 401 and navigates itself.
-func (s *Server) requireSession(next http.HandlerFunc) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !s.sessions.Valid(w, r) {
-			reply.Refuse(w, http.StatusUnauthorized, reply.CodeUnauthenticated, "Sign in first.")
-			return
-		}
-		next(w, r)
-	})
 }
 
 // requireCaller admits a request to /api/v1 that carries a working API token, or a live
@@ -199,7 +148,12 @@ func (s *Server) requireCaller(next http.HandlerFunc) http.Handler {
 			next(w, r)
 			return
 		}
-		if !s.sessions.Valid(w, r) {
+		r, ok, err := s.signedIn(w, r)
+		if err != nil {
+			s.fail(w, r, err)
+			return
+		}
+		if !ok {
 			refuse(w, r, http.StatusUnauthorized, reply.CodeUnauthenticated,
 				"Send an API token, as Authorization: Bearer f2b_…. Config in the interface issues them.")
 			return
@@ -259,7 +213,7 @@ func (s *Server) issueToken(w http.ResponseWriter, r *http.Request) {
 		reply.Refuse(w, http.StatusInternalServerError, reply.CodeInternal, "The token could not be written down, so none was issued.")
 		return
 	}
-	s.log.Info("token issued", "name", tok.Name, "scope", tok.Scope, "ip", s.clientIP(r))
+	s.log.Info("token issued", "name", tok.Name, "scope", tok.Scope, "by", callerOf(r).admin.Name, "ip", s.clientIP(r))
 	reply.JSON(w, http.StatusCreated, map[string]any{"token": tok, "secret": text})
 }
 
@@ -274,7 +228,7 @@ func (s *Server) revokeToken(w http.ResponseWriter, r *http.Request) {
 		reply.Refuse(w, http.StatusInternalServerError, reply.CodeInternal, "The token could not be struck off, so it still works.")
 		return
 	}
-	s.log.Info("token revoked", "name", tok.Name, "scope", tok.Scope, "ip", s.clientIP(r))
+	s.log.Info("token revoked", "name", tok.Name, "scope", tok.Scope, "by", callerOf(r).admin.Name, "ip", s.clientIP(r))
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -299,7 +253,12 @@ func (s *Server) gate(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		signedIn := s.sessions.Valid(w, r)
+		_, signedIn, err := s.signedIn(w, r)
+		if err != nil {
+			s.log.Error("the admins could not be read", "error", err.Error())
+			http.Error(w, "The admins file could not be read.", http.StatusInternalServerError)
+			return
+		}
 		switch {
 		case !signedIn && !sh.public:
 			redirect(w, r, signInPath)
@@ -326,11 +285,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 // served is what a request's line in the log says: the status it was answered with, and the
-// token it came with, by name.
+// token it came with, or the admin signed in, by name.
 type served struct {
 	http.ResponseWriter
 	status int
 	token  string
+	admin  string
 }
 
 func (sv *served) WriteHeader(code int) {
@@ -368,6 +328,9 @@ func (s *Server) logRequest(r *http.Request, sv *served, start time.Time) {
 	attrs := []any{"method", r.Method, "path", path, "status", status, "took", time.Since(start).Round(100 * time.Microsecond)}
 	if sv.token != "" {
 		attrs = append(attrs, "token", sv.token)
+	}
+	if sv.admin != "" {
+		attrs = append(attrs, "admin", sv.admin)
 	}
 	s.log.Log(r.Context(), level, "request answered", attrs...)
 }

@@ -4,6 +4,8 @@ import type { Kind } from "@app/api/types";
 export const qk = {
   me: ["me"] as const,
   tokens: ["tokens"] as const,
+  admins: ["admins"] as const,
+  sessions: ["sessions"] as const,
   engine: ["engine"] as const,
   jails: ["jails"] as const,
   bans: ["bans"] as const,

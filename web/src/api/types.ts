@@ -13,7 +13,56 @@ export type DaemonState = {
 export type Engine = { version: string; fail2ban: DaemonState };
 
 /** Who the web says this is: its version, and the label F2B_LABEL gives it, or "". */
-export type Me = { ok: boolean; version: string; label: string };
+export type Me = {
+  ok: boolean;
+  version: string;
+  label: string;
+  /** Who is signed in. */
+  admin: { id: string; name: string };
+};
+
+/** Somebody who may sign in: a name and a password of their own. */
+export type Admin = {
+  id: string;
+  name: string;
+  created: number;
+  /** False for one whose password was reset, until they set another, or once its link lapses. */
+  hasPassword: boolean;
+  /** When one of their sessions was last used, or 0 with none. */
+  lastSeen: number;
+};
+
+export type LinkKind = "admin" | "invitation" | "reset";
+
+/** A link an admin made, letting somebody in or setting a reset admin's password. */
+export type Invitation = {
+  id: string;
+  kind: Exclude<LinkKind, "admin">;
+  /** Who it is for: a reset's admin, or the name an invitation was made for; "" when the invitee chooses. */
+  name: string;
+  /** Who made it, "" from the command line. */
+  by: string;
+  created: number;
+  expires: number;
+};
+
+/** What a link's page is told before anybody types a password into it. */
+export type LinkInfo = { kind: LinkKind; name: string; expires: number };
+
+/** One of the signed-in admin's sessions: a browser signed in as them. */
+export type SessionInfo = {
+  id: string;
+  /** This browser's. */
+  current: boolean;
+  /** Where it was last used from. */
+  ip: string;
+  /** A guess, from userAgent. */
+  device: string;
+  userAgent: string;
+  created: number;
+  lastSeen: number;
+  expires: number;
+};
 
 export type Kind = "jails" | "filters" | "actions" | "settings";
 

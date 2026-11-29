@@ -108,7 +108,8 @@ jobs:
           .github/smoke/smoke.sh
 
       # The web in front of the demo's stand-in engine, which it carries: signed out it is sent
-      # to the sign-in, signed in it reaches the engine.
+      # to the sign-in; an invitation made from the command line beside it signs somebody in;
+      # signed in it reaches the engine.
       - name: Smoke-test the web
         env:
           IMAGE: ${{ env.WEB }}@${{ steps.web.outputs.digest }}
@@ -118,7 +119,7 @@ jobs:
           docker volume create smoke >/dev/null
           docker run -d --name engine -v smoke:/data "$IMAGE" demo
           docker run -d --name web -p 8080:80 -v smoke:/data \
-            -e ADMIN_PASSWORD="a smoke-test password" -e F2B_PUBLIC_URL=http://localhost:8080 "$IMAGE"
+            -e F2B_PUBLIC_URL=http://localhost:8080 "$IMAGE"
           trap 'docker logs engine; docker logs web; docker rm -f engine web >/dev/null' EXIT
           for i in $(seq 1 30); do
             if curl -fsS http://localhost:8080/healthz >/dev/null 2>&1; then break; fi
@@ -127,8 +128,13 @@ jobs:
           curl -fsS http://localhost:8080/healthz | grep -q '"ok":true'
           curl -fsS http://localhost:8080/login | grep -q 'id="root"'
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/jails)" = 401
+          link=$(docker exec web f2b admin invite smoke)
+          case "$link" in http://localhost:8080/password\#*) ;; *) echo "the invitation is $link"; exit 1 ;; esac
+          curl -fsS http://localhost:8080/password | grep -q 'id="root"'
           curl -fsS -c jar -H 'Content-Type: application/json' \
-            -d '{"password":"a smoke-test password"}' http://localhost:8080/api/auth/login
+            -d "{\"token\":\"${link#*#}\",\"name\":\"\",\"password\":\"a smoke-test password\"}" \
+            http://localhost:8080/api/auth/link
+          curl -fsS -b jar http://localhost:8080/api/auth/me | grep -q '"name":"smoke"'
           curl -fsS -b jar http://localhost:8080/ | grep -q 'id="root"'
           # The stand-in engine fills its history before it answers, a second or so.
           for i in $(seq 1 20); do

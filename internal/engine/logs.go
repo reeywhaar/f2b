@@ -23,7 +23,7 @@ import (
 
 // LogPlaces are where the engine reads logs from, to list them and for the tester: each mount in
 // its container that is read-only, which is how a deploy hands it logs, and the directory of each
-// log a running jail reads. Never the data directory, or one holding it: the session key and the
+// log a running jail reads. Never the data directory, or one holding it: the admins and the
 // tokens are there, and a read token trying a filter must not read them.
 type LogPlaces struct {
 	// Mounts are the read-only mounts, found once at start.
@@ -203,7 +203,7 @@ func entryOf(name, p string, info fs.FileInfo, readers map[string][]string, sour
 }
 
 // inLogs opens the place p is in, and says where p is inside it. What is opened through an
-// os.Root stays inside it: a link in a log directory to the session key is not followed.
+// os.Root stays inside it: a link in a log directory to admins.json is not followed.
 func (s *Server) inLogs(ctx context.Context, p string) (*os.Root, string, map[string][]string, error) {
 	if !filepath.IsAbs(p) {
 		return nil, "", nil, invalid("%q is not an absolute path", p)

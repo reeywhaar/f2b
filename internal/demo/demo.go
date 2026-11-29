@@ -34,8 +34,8 @@ import (
 const days = 90
 
 // New writes the demo's files, logs and history afresh, and returns the engine API over them.
-// The session key is the one thing in the data directory it leaves alone, so a browser signed in
-// stays signed in.
+// The web's admins and tokens are what it leaves alone in the data directory, so a browser signed
+// in stays signed in.
 //
 // at is zero for a demo that lives: made from now, different each time, banning somebody now and
 // then while it is watched. Otherwise the demo is still: made at that moment, from a seed the
