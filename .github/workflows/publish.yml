@@ -132,10 +132,10 @@ jobs:
           curl -fsS -b jar http://localhost:8080/ | grep -q 'id="root"'
           # The stand-in engine fills its history before it answers, a second or so.
           for i in $(seq 1 20); do
-            if curl -fsS -b jar http://localhost:8080/api/jails 2>/dev/null | grep -q '"name":"sshd"'; then break; fi
+            if curl -fsS -b jar http://localhost:8080/api/jails 2>/dev/null | grep -q '"name":"cookie-snitches"'; then break; fi
             sleep 0.5
           done
-          curl -fsS -b jar http://localhost:8080/api/jails | grep -q '"name":"sshd"'
+          curl -fsS -b jar http://localhost:8080/api/jails | grep -q '"name":"cookie-snitches"'
 
   # A job of its own rather than steps on `publish`, because a failing `test` *skips*
   # `publish` rather than failing it, and a step in a job that never starts cannot report
