@@ -30,8 +30,8 @@ afterEach(async () => {
 const jail = (name: string, logs: string[]): Jail =>
   ({ name, logs, filter: name }) as Jail;
 const jails = [
-  jail("sshd", ["/var/log/auth.log"]),
-  jail("mailio", ["/remotelogs/mailio.log"]),
+  jail("clock-dwarfs", ["/var/log/clocktower.log"]),
+  jail("jelly-bombers", ["/srv/feeds/jelly-factory.log"]),
 ];
 const entry = (path: string, dir = false): LogEntry => ({
   name: path.split("/").pop() ?? path,
@@ -42,7 +42,7 @@ const entry = (path: string, dir = false): LogEntry => ({
   jails: [],
 });
 
-function open(value = "/var/log/auth.log") {
+function open(value = "/var/log/clocktower.log") {
   const onChange = vi.fn();
   getLogs.mockResolvedValue({
     roots: [{ ...entry("/var/log", true), source: "mount" }],
@@ -56,19 +56,22 @@ describe("the log picker", () => {
   it("says which jails read the log it is on", () => {
     open();
     expect(
-      screen.getAllByText((_, el) => el?.textContent === " · sshd").length,
+      screen.getAllByText((_, el) => el?.textContent === " · clock-dwarfs")
+        .length,
     ).toBeGreaterThan(0);
   });
 
   it("finds a jail's log by the jail's name, and takes it on Enter", async () => {
     const onChange = open();
     const find = screen.getByLabelText("Find a log or a jail, or type a path");
-    fireEvent.change(find, { target: { value: "mail" } });
+    fireEvent.change(find, { target: { value: "jelly" } });
     const dialog = screen.getByRole("dialog");
-    expect(within(dialog).queryByText("/var/log/auth.log")).toBeNull();
-    expect(within(dialog).getByText("/remotelogs/mailio.log")).toBeTruthy();
+    expect(within(dialog).queryByText("/var/log/clocktower.log")).toBeNull();
+    expect(
+      within(dialog).getByText("/srv/feeds/jelly-factory.log"),
+    ).toBeTruthy();
     fireEvent.keyDown(find, { key: "Enter" });
-    expect(onChange).toHaveBeenCalledWith("/remotelogs/mailio.log");
+    expect(onChange).toHaveBeenCalledWith("/srv/feeds/jelly-factory.log");
   });
 
   it("goes through a directory to a file in it", async () => {
@@ -100,30 +103,35 @@ describe("the log picker", () => {
     getLogFiles.mockResolvedValue({
       roots: [],
       files: [
-        entry("/var/log/auth.log"),
-        entry("/var/log/backup/restic.log"),
+        entry("/var/log/clocktower.log"),
+        entry("/var/log/attic/inventory.log"),
         entry("/var/log/syslog"),
       ],
       more: false,
     });
     const onChange = open();
     const find = screen.getByLabelText("Find a log or a jail, or type a path");
-    fireEvent.change(find, { target: { value: "res" } });
-    expect(await screen.findByText("/var/log/backup/restic.log")).toBeTruthy();
+    fireEvent.change(find, { target: { value: "inv" } });
+    expect(
+      await screen.findByText("/var/log/attic/inventory.log"),
+    ).toBeTruthy();
     expect(screen.queryByText("/var/log/syslog")).toBeNull();
     fireEvent.keyDown(find, { key: "Enter" });
-    expect(onChange).toHaveBeenCalledWith("/var/log/backup/restic.log");
+    expect(onChange).toHaveBeenCalledWith("/var/log/attic/inventory.log");
   });
 
   it("finds what is under the directory it is in", async () => {
     getLogFiles.mockResolvedValue({
       roots: [],
-      files: [entry("/var/log/backup/restic.log"), entry("/srv/restic.log")],
+      files: [
+        entry("/var/log/attic/inventory.log"),
+        entry("/srv/inventory.log"),
+      ],
       more: false,
     });
     getLogsByPath.mockResolvedValue({
       entry: entry("/var/log", true),
-      entries: [entry("/var/log/backup", true)],
+      entries: [entry("/var/log/attic", true)],
       more: false,
     });
     const onChange = open();
@@ -131,11 +139,11 @@ describe("the log picker", () => {
     const find = await screen.findByLabelText(
       "Find in this directory and under it",
     );
-    fireEvent.change(find, { target: { value: "restic" } });
-    expect(await screen.findByText("backup/restic.log")).toBeTruthy();
-    expect(screen.queryByText("/srv/restic.log")).toBeNull();
+    fireEvent.change(find, { target: { value: "inventory" } });
+    expect(await screen.findByText("attic/inventory.log")).toBeTruthy();
+    expect(screen.queryByText("/srv/inventory.log")).toBeNull();
     fireEvent.keyDown(find, { key: "Enter" });
-    expect(onChange).toHaveBeenCalledWith("/var/log/backup/restic.log");
+    expect(onChange).toHaveBeenCalledWith("/var/log/attic/inventory.log");
   });
 
   it("goes up a directory on the browser's Back, and out of the dialog from the top", async () => {

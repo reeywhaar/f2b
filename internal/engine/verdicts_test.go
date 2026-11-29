@@ -18,30 +18,30 @@ Results
 
 Failregex: 3 total
 |-  #) [# of hits] regular expression
-|   1) [3] ^.*"msg":"password refused".*"ip":"<ADDR>"
+|   1) [3] ^.*"event":"jelly bomb".*"thrower":"<ADDR>"
 ` + "`-" + `
 
 Lines: 5 lines, 1 ignored, 3 matched, 1 missed
 [processed in 0.01 sec]
 
 |- Matched line(s):
-|  {"msg":"password refused","ip":"192.0.2.216"}
-|  no date "msg":"password refused","ip":"192.0.2.1"
-|  {"msg":"password refused","ip":"192.0.2.216"}
+|  {"event":"jelly bomb","thrower":"192.0.2.216"}
+|  no date "event":"jelly bomb","thrower":"192.0.2.1"
+|  {"event":"jelly bomb","thrower":"192.0.2.216"}
 ` + "`-" + `
 |- Ignored line(s):
-|  {"msg":"password refused","ip":"10.0.0.5"}
+|  {"event":"jelly bomb","thrower":"10.0.0.5"}
 ` + "`-" + `
 |- Missed line(s):
-|  {"msg":"message delivered"}
+|  {"event":"jar sealed"}
 ` + "`-"
 
 var tried = []string{
-	`{"msg":"password refused","ip":"192.0.2.216"}`,
-	`{"msg":"message delivered"}`,
-	`{"msg":"password refused","ip":"10.0.0.5"}`,
-	`no date "msg":"password refused","ip":"192.0.2.1"`,
-	`{"msg":"password refused","ip":"192.0.2.216"}`,
+	`{"event":"jelly bomb","thrower":"192.0.2.216"}`,
+	`{"event":"jar sealed"}`,
+	`{"event":"jelly bomb","thrower":"10.0.0.5"}`,
+	`no date "event":"jelly bomb","thrower":"192.0.2.1"`,
+	`{"event":"jelly bomb","thrower":"192.0.2.216"}`,
 }
 
 func TestEachLineIsWhatFail2banRegexMadeOfIt(t *testing.T) {
@@ -53,7 +53,7 @@ func TestEachLineIsWhatFail2banRegexMadeOfIt(t *testing.T) {
 	if want := []string{"matched", "missed", "ignored", "matched", "matched"}; !slices.Equal(got, want) {
 		t.Fatalf("got %q, want %q", got, want)
 	}
-	if strings.Contains(rest, "line(s):") || strings.Contains(rest, "message delivered") {
+	if strings.Contains(rest, "line(s):") || strings.Contains(rest, "jar sealed") {
 		t.Fatalf("the lines are still in what is said:\n%s", rest)
 	}
 	if !strings.Contains(rest, "Lines: 5 lines, 1 ignored, 3 matched, 1 missed") || !strings.Contains(rest, "[3] ^.*") {

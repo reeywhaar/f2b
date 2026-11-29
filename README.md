@@ -25,6 +25,32 @@ the browser; a change is tried on fail2ban before it is saved, and fail2ban relo
 - **Agent access**: a link to paste into an agent, opening a brief on this f2b and its API with a
   token. The link shows it for five minutes, and the token works for thirty and is then gone.
 
+## What it looks like
+
+[![The overview](docs/screenshots/overview.png)](docs/screenshots/overview.png)
+
+The overview: fail2ban's state, the bans per day by jail, and each jail with what it reads.
+
+[![The bans in force](docs/screenshots/bans.png)](docs/screenshots/bans.png)
+
+The bans in force, with how often each address has been banned before and the lines that did it.
+
+[![A filter, tried on its log](docs/screenshots/filter.png)](docs/screenshots/filter.png)
+
+A filter in the editor, tried on its jail's log as it is typed: every line marked with what
+fail2ban-regex made of it, and any of them the start of a failregex.
+
+[![Picking the lines to try](docs/screenshots/picker.png)](docs/screenshots/picker.png)
+
+The lines to try: a log a jail reads, any other in the log directories, or lines pasted.
+
+[![The history](docs/screenshots/history.png)](docs/screenshots/history.png)
+
+<a href="docs/screenshots/phone.png"><img src="docs/screenshots/phone.png" width="320" alt="The overview on a phone"></a>
+
+Invented jails, captured from the real interface by `npm --prefix web run screenshots`; see
+[docs/screenshots](docs/screenshots/).
+
 ## Two containers
 
 fail2ban writes the host's firewall, so it runs in the host's network with `NET_ADMIN`; a
@@ -123,7 +149,9 @@ whenever fail2ban starts or reloads, and the interface's Restart does that.
 builds the web image and runs it against `f2b demo`, a stand-in engine with six invented jails,
 ninety days of invented bans and logs that the filters match, banning somebody new every half
 minute. Open <http://f2b.localhost:8080>; the password is **demodemo**. Ctrl-C stops it;
-`--fresh` signs every browser out. Everything is real but fail2ban: the files are edited on disk,
+`--fresh` signs every browser out. `F2B_DEMO_AT=2026-03-14T15:00:00Z ./run_demo.sh` stills it at
+that moment instead: the same jails, bans and logs every run, and nothing happening, which is what
+the screenshots are taken from. Everything is real but fail2ban: the files are edited on disk,
 the history is read from a database in fail2ban's own shape, and only the jails, the bans and
 fail2ban-regex are stood in for, the last by Go's regexp, which has no lookahead.
 
@@ -145,7 +173,8 @@ F2B_DATA_DIR=$PWD/private/demo/data ADMIN_PASSWORD=demodemo F2B_PUBLIC_URL=http:
 ```
 
 `npm --prefix web run dev` serves the interface with reloading and sends `/api` to port 80.
-`npm --prefix web run screenshots` photographs a running demo. `.github/smoke/smoke.sh` runs a
+`npm --prefix web run screenshots` retakes the pictures above from a demo it starts itself; see
+[docs/screenshots](docs/screenshots/). `.github/smoke/smoke.sh` runs a
 built engine image through a real fail2ban and a real firewall, as CI does before publishing:
 
 ```sh

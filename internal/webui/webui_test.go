@@ -33,7 +33,7 @@ func server(t *testing.T) (*Server, *bytes.Buffer, string) {
 		Password:       password,
 		Secure:         true,
 		TrustedProxies: proxies,
-		Label:          "hellogram",
+		Label:          "lighthouse",
 	}
 	sessions, err := NewSessions(cfg.Layout.SessionKey, password, true)
 	if err != nil {
@@ -237,11 +237,11 @@ func TestAFileNameInARouteIsANavigationAndAMissingAssetIsNot(t *testing.T) {
 
 func TestTheLabelIsToldOnlyToASignedInBrowser(t *testing.T) {
 	s, _, _ := server(t)
-	if rec := send(s, "GET", "/api/auth/me", ""); strings.Contains(rec.Body.String(), "hellogram") {
+	if rec := send(s, "GET", "/api/auth/me", ""); strings.Contains(rec.Body.String(), "lighthouse") {
 		t.Fatal("a stranger was told the label")
 	}
 	rec := send(s, "GET", "/api/auth/me", "", signIn(t, s))
-	if !strings.Contains(rec.Body.String(), `"label":"hellogram"`) {
+	if !strings.Contains(rec.Body.String(), `"label":"lighthouse"`) {
 		t.Fatalf("answered %s", rec.Body)
 	}
 }

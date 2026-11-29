@@ -13,8 +13,13 @@ services:
     build:
       context: ..
       target: web
-    image: f2b-demo:dev
+    # Another name keeps a screenshot run from retagging the demo you run yourself.
+    image: ${DEMO_IMAGE:-f2b-demo:dev}
     command: ["demo"]
+    environment:
+      # A moment, as 2026-03-14T15:00:00Z, stills the demo there: the same jails, bans and logs
+      # on every run, and nothing happening. Unset, it lives. The screenshots set it.
+      F2B_DEMO_AT: ${F2B_DEMO_AT:-}
     healthcheck:
       test: ["CMD", "f2b", "healthcheck", "engine"]
       interval: 1s
@@ -23,7 +28,7 @@ services:
       - data:/data
 
   web:
-    image: f2b-demo:dev
+    image: ${DEMO_IMAGE:-f2b-demo:dev}
     depends_on:
       engine:
         condition: service_healthy

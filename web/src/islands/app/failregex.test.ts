@@ -7,28 +7,28 @@ describe("a failregex drafted from a line", () => {
   it.each([
     [
       "syslog, its date leading the line and gone with the space after it",
-      "Nov 22 10:05:01 host sshd[2]: Failed password for root from 198.51.100.4 port 22 ssh2",
-      "host sshd\\[\\d+\\]: Failed password for root from <ADDR> port \\d+ ssh2",
+      "Nov 22 10:05:01 tower clockwork[2]: hands wound back 3 hours by 198.51.100.4 port 22",
+      "tower clockwork\\[\\d+\\]: hands wound back \\d+ hours by <ADDR> port \\d+",
     ],
     [
       "JSON, its date inside it as .*",
-      '{"time":"2026-11-22T18:09:59.595146084Z","level":"WARN","msg":"password refused","ip":"192.0.2.216"}',
-      '\\{"time":".*","level":"WARN","msg":"password refused","ip":"<ADDR>"\\}',
+      '{"when":"2026-11-22T18:09:59.595146084Z","level":"warn","event":"jelly bomb","thrower":"192.0.2.216"}',
+      '\\{"when":".*","level":"warn","event":"jelly bomb","thrower":"<ADDR>"\\}',
     ],
     [
       "an access log, the address before the date, and a % doubled",
-      '192.0.2.7 - - [22/Nov/2026:10:00:00 +0000] "GET /wp-login.php?q=%41 HTTP/1.1" 404 12',
-      '<ADDR> - - \\[.*\\] "GET /wp-login\\.php\\?q=%%\\d+ HTTP/\\d+\\.\\d+" \\d+ \\d+',
+      '192.0.2.7 - - [22/Nov/2026:10:00:00 +0000] "GET /jar/recipe.php?q=%41 HTTP/1.1" 404 12',
+      '<ADDR> - - \\[.*\\] "GET /jar/recipe\\.php\\?q=%%\\d+ HTTP/\\d+\\.\\d+" \\d+ \\d+',
     ],
     [
       "seconds since 1970",
-      '{"ts":1795369769.123,"request":{"remote_ip":"192.0.2.9"},"status":404}',
-      '\\{"ts":.*,"request":\\{"remote_ip":"<ADDR>"\\},"status":\\d+\\}',
+      '{"t":1795369769.123,"note":{"from":"192.0.2.9"},"tries":404}',
+      '\\{"t":.*,"note":\\{"from":"<ADDR>"\\},"tries":\\d+\\}',
     ],
     [
       "an IPv6 address, beside a time it is not",
-      "2026-11-22 10:05:01 Failed password for root from 2001:db8::1 port 22",
-      "Failed password for root from <ADDR> port \\d+",
+      "2026-11-22 10:05:01 one sock of a pair taken by 2001:db8::1 port 22",
+      "one sock of a pair taken by <ADDR> port \\d+",
     ],
   ])("%s", (_, line, regex) => {
     expect(draftFailregex(line)).toEqual({ regex, address: true });

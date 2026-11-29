@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -249,7 +250,14 @@ func runDemo() error {
 	log := logger(cfg.LogLevel)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	srv, err := demo.New(ctx, cfg.Layout, log)
+	// F2B_DEMO_AT stills the demo at a moment, for screenshots that are the same on every run.
+	var at time.Time
+	if raw := strings.TrimSpace(os.Getenv("F2B_DEMO_AT")); raw != "" {
+		if at, err = time.Parse(time.RFC3339, raw); err != nil {
+			return fmt.Errorf("F2B_DEMO_AT: %q is not a moment, as 2026-03-14T15:00:00Z", raw)
+		}
+	}
+	srv, err := demo.New(ctx, cfg.Layout, log, at)
 	if err != nil {
 		return err
 	}

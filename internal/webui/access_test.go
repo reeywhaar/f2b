@@ -110,7 +110,7 @@ func TestAnAgentAccessLinkIsABriefWithTheToken(t *testing.T) {
 	if strings.Contains(first, "f2b_") {
 		t.Fatalf("the token is in the lines a preview shows:\n%s", first)
 	}
-	for _, want := range []string{"the fail2ban on hellogram", "https://example.com/api/v1/openapi.json", "This token reads.", "export TOKEN=f2b_" + made.Token.ID + "_"} {
+	for _, want := range []string{"the fail2ban on lighthouse", "https://example.com/api/v1/openapi.json", "This token reads.", "export TOKEN=f2b_" + made.Token.ID + "_"} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("the brief does not say %q:\n%s", want, body)
 		}

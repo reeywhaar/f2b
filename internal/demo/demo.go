@@ -36,8 +36,19 @@ const days = 90
 // New writes the demo's files, logs and history afresh, and returns the engine API over them.
 // The session key is the one thing in the data directory it leaves alone, so a browser signed in
 // stays signed in.
-func New(ctx context.Context, l app.Layout, log *slog.Logger) (http.Handler, error) {
-	r := rand.New(rand.NewPCG(uint64(time.Now().UnixNano()), 7))
+//
+// at is zero for a demo that lives: made from now, different each time, banning somebody now and
+// then while it is watched. Otherwise the demo is still: made at that moment, from a seed the
+// moment gives, with its clock stopped there and nothing happening, so it is the same on every
+// run, which is what the README's screenshots are taken from.
+func New(ctx context.Context, l app.Layout, log *slog.Logger, at time.Time) (http.Handler, error) {
+	clock := time.Now
+	seedOf := uint64(time.Now().UnixNano())
+	if !at.IsZero() {
+		clock = func() time.Time { return at }
+		seedOf = uint64(at.Unix())
+	}
+	r := rand.New(rand.NewPCG(seedOf, 7))
 	logs := filepath.Join(l.Data, "logs")
 	stockDir := filepath.Join(l.Data, "demo-stock")
 	run := filepath.Join(l.Data, "run")
@@ -98,19 +109,21 @@ func New(ctx context.Context, l app.Layout, log *slog.Logger) (http.Handler, err
 		live:        live,
 		db:          db,
 		lines:       lines,
-		now:         time.Now,
+		now:         clock,
 		banned:      map[string]map[string]int64{},
 		failedTotal: map[string]int64{},
 		bannedTotal: map[string]int64{},
 	}
-	d.state = engine.DaemonState{State: engine.Running, Version: "1.1.0", Pid: 7, Since: time.Now().Add(-26 * time.Hour).Unix()}
+	d.state = engine.DaemonState{State: engine.Running, Version: "1.1.0", Pid: 7, Since: clock().Add(-26 * time.Hour).Unix()}
 	if err := d.reload(live); err != nil {
 		return nil, err
 	}
 	if err := seed(d, js, r, l.Database); err != nil {
 		return nil, fmt.Errorf("filling the demo's history: %w", err)
 	}
-	go d.activity(ctx, js, r)
+	if at.IsZero() {
+		go d.activity(ctx, js, r)
+	}
 	go func() {
 		<-ctx.Done()
 		db.Close()
@@ -127,6 +140,7 @@ func New(ctx context.Context, l app.Layout, log *slog.Logger) (http.Handler, err
 		Log:      log,
 		Live:     live,
 		Scratch:  filepath.Join(run, "scratch"),
+		Now:      clock,
 		// The demo's jails read logs in its data directory; whatever is mounted into its container
 		// read-only is listed beside them, as the engine lists it.
 		Logs: engine.LogPlaces{Mounts: engine.ReadOnlyMounts(), Data: l.Data},
@@ -136,7 +150,7 @@ func New(ctx context.Context, l app.Layout, log *slog.Logger) (http.Handler, err
 
 // seed fills ninety days of history, the bans still in force, each jail's log, and fail2ban's own.
 func seed(d *daemon, js []jail, r *rand.Rand, database string) error {
-	now := time.Now()
+	now := d.now()
 	tx, err := d.db.Begin()
 	if err != nil {
 		return err
@@ -225,16 +239,16 @@ func seed(d *daemon, js []jail, r *rand.Rand, database string) error {
 		}
 	}
 	// A log of something no jail watches, a directory down.
-	backup := filepath.Join(filepath.Dir(js[0].log), "backup", "restic.log")
-	if err := os.MkdirAll(filepath.Dir(backup), 0o755); err != nil {
+	attic := filepath.Join(filepath.Dir(js[0].log), "attic", "inventory.log")
+	if err := os.MkdirAll(filepath.Dir(attic), 0o755); err != nil {
 		return err
 	}
 	var b strings.Builder
 	for i := 30; i > 0; i-- {
 		t := now.Add(-time.Duration(i) * 24 * time.Hour).Format(time.RFC3339)
-		fmt.Fprintf(&b, "%s snapshot %08x saved, %d files, %d MiB added\n", t, r.Uint32(), 4000+r.IntN(300), r.IntN(90))
+		fmt.Fprintf(&b, "%s attic: shelf %d dusted, %d boxes counted, %d moths shooed\n", t, 1+r.IntN(9), 20+r.IntN(80), r.IntN(6))
 	}
-	if err := os.WriteFile(backup, []byte(b.String()), 0o644); err != nil {
+	if err := os.WriteFile(attic, []byte(b.String()), 0o644); err != nil {
 		return err
 	}
 

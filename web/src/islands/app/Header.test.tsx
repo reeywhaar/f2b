@@ -5,7 +5,7 @@ import { Header } from "@app/islands/app/Header";
 import { mount } from "@app/test/harness";
 
 vi.mock("@app/api/actions", () => ({
-  getAuthMe: async () => ({ ok: true, version: "dev", label: "hellogram" }),
+  getAuthMe: async () => ({ ok: true, version: "dev", label: "lighthouse" }),
   getEngine: async () => ({
     version: "dev",
     fail2ban: {
@@ -37,8 +37,8 @@ describe("the header", () => {
 
   it("names the server, in the header and the tab", async () => {
     mount(<Header route={{ page: "overview", days: 30 }} />);
-    expect(await screen.findByText("hellogram")).toBeTruthy();
-    await waitFor(() => expect(document.title).toBe("hellogram · f2b"));
+    expect(await screen.findByText("lighthouse")).toBeTruthy();
+    await waitFor(() => expect(document.title).toBe("lighthouse · f2b"));
   });
 
   it("goes to Config by the server's name, and marks it while there", async () => {
@@ -48,7 +48,7 @@ describe("the header", () => {
       />,
     );
     const config = await screen.findByRole("link", {
-      name: "hellogram: Config",
+      name: "lighthouse: Config",
     });
     expect(config.getAttribute("href")).toBe("/config");
     expect(config.getAttribute("aria-current")).toBe("page");

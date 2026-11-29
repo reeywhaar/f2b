@@ -198,7 +198,7 @@ What JSON:API asks, and what this adds:
 - A rename, `POST /api/v1/files/{kind}/{name}/rename`, is an action rather than a resource, and
   takes `{meta: {to, references}}`.
 - The logs are `log-files` with the path as id: `GET /api/v1/log-files` the places,
-  `?filter[dir]=/var/log` what one directory holds with `meta.more`, `?filter[path]=restic`
+  `?filter[dir]=/var/log` what one directory holds with `meta.more`, `?filter[path]=inventory`
   every file whose path holds it, and
   `GET /api/v1/log-files/var/log/auth.log` one; with `page[size]`, a file's last lines in
   `attributes.lines`.

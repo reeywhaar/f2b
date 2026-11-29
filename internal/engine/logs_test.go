@@ -18,7 +18,7 @@ const mountinfo = `22 1 0:21 / / rw,relatime - overlay overlay rw,lowerdir=/x
 26 25 0:24 / /sys/fs/cgroup ro,nosuid,nodev,noexec,relatime - cgroup2 cgroup rw
 27 22 254:1 /var/lib/docker/volumes/f2b_data/_data /data rw,relatime - ext4 /dev/vda1 rw
 28 22 254:1 /var/log /var/log ro,relatime master:1 - ext4 /dev/vda1 rw
-29 22 254:1 /srv/logs /remotelogs/docker ro,relatime - ext4 /dev/vda1 rw
+29 22 254:1 /srv/feeds /feeds/apps ro,relatime - ext4 /dev/vda1 rw
 30 22 254:1 /srv/my\040logs /my\040logs ro,relatime - ext4 /dev/vda1 rw
 31 22 254:1 /etc/resolv.conf /etc/resolv.conf rw,relatime - ext4 /dev/vda1 rw
 32 22 0:40 / /run/secrets/admin ro,relatime - tmpfs tmpfs rw
@@ -27,7 +27,7 @@ const mountinfo = `22 1 0:21 / / rw,relatime - overlay overlay rw,lowerdir=/x
 
 func TestTheReadOnlyMountsAreTheLogs(t *testing.T) {
 	got := readOnlyMounts(mountinfo)
-	want := []string{"/var/log", "/remotelogs/docker", "/my logs", "/var/log/ram"}
+	want := []string{"/var/log", "/feeds/apps", "/my logs", "/var/log/ram"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("got %q, want %q", got, want)
 	}
@@ -184,7 +184,7 @@ func TestAReadTokenListsTheLogsInJSONAPI(t *testing.T) {
 
 func TestEveryFileAmongTheLogsIsFoundByItsPath(t *testing.T) {
 	s, base := logsServer(t)
-	write(t, filepath.Join(base, "host/var/log/backup/restic.log"), "saved\n")
+	write(t, filepath.Join(base, "host/var/log/attic/inventory.log"), "dusted\n")
 	code, out := do(t, s, "GET", "/api/logs?files=1", "")
 	if code != http.StatusOK || out["more"] != false {
 		t.Fatalf("%d %v", code, out)
@@ -194,14 +194,14 @@ func TestEveryFileAmongTheLogsIsFoundByItsPath(t *testing.T) {
 		got = append(got, strings.TrimPrefix(f.(map[string]any)["path"].(string), base))
 	}
 	// Not the link out to the session key, nor anything else in the data directory.
-	want := []string{"/data/fail2ban.log", "/data/logs/app.log", "/host/var/log/auth.log",
-		"/host/var/log/backup/restic.log", "/host/var/log/nginx/access.log", "/jails/web.log"}
+	want := []string{"/data/fail2ban.log", "/data/logs/app.log", "/host/var/log/attic/inventory.log",
+		"/host/var/log/auth.log", "/host/var/log/nginx/access.log", "/jails/web.log"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("got %q, want %q", got, want)
 	}
-	code, _, doc := v1(t, s, "GET", "/api/v1/log-files?filter[path]=RES", "", readScope)
+	code, _, doc := v1(t, s, "GET", "/api/v1/log-files?filter[path]=INV", "", readScope)
 	data := doc["data"].([]any)
-	if code != http.StatusOK || len(data) != 1 || data[0].(map[string]any)["id"] != filepath.Join(base, "host/var/log/backup/restic.log") {
+	if code != http.StatusOK || len(data) != 1 || data[0].(map[string]any)["id"] != filepath.Join(base, "host/var/log/attic/inventory.log") {
 		t.Fatalf("%d %v", code, doc)
 	}
 }

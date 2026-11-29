@@ -19,58 +19,62 @@ type jail struct {
 	line    func(t time.Time, ip string, r *rand.Rand) string
 }
 
-var users = []string{"admin", "root", "test", "user", "oracle", "postgres", "ubuntu", "git", "deploy", "info"}
-var probes = []string{"/wp-login.php", "/wp-admin/setup-config.php", "/.git/config", "/phpmyadmin/index.php",
-	"/administrator/index.php", "/admin.php", "/.svn/entries", "/wp-admin/install.php"}
+// Everything here is invented: the jails, their services, their logs and who they ban. A demo
+// shaped like somebody's real configuration would show it to whoever looks at the demo.
+
+var flavours = []string{"grape", "quince", "gooseberry", "rhubarb", "blackcurrant"}
+var secrets = []string{"recipe", "recipe.bak", "grandma-notes.txt", "vault", "secret-sprinkles"}
+var colours = []string{"striped", "argyle", "polka-dot", "woolly", "odd"}
+var telescopes = []string{"big-eye", "squint", "old-brass"}
 
 func jails(logs string) []jail {
 	return []jail{
 		{
-			name: "scanners", file: "scanners.local", filter: "caddy-scanners", log: logs + "/caddy.log",
-			perDay: 14, banTime: 86400,
+			name: "cookie-snitches", file: "cookie-snitches.local", filter: "cookie-snitches", log: logs + "/cookie-jar.log",
+			perDay: 14, banTime: 12 * 3600,
 			line: func(t time.Time, ip string, r *rand.Rand) string {
-				return fmt.Sprintf(`{"level":"info","ts":%d.%03d,"logger":"http.log.access","msg":"handled request","request":{"remote_ip":"%s","proto":"HTTP/1.1","method":"GET","host":"shop.example.com","uri":"%s"},"status":404}`,
-					t.Unix(), r.IntN(1000), ip, probes[r.IntN(len(probes))])
+				return fmt.Sprintf(`{"at":%d.%03d,"door":"back","visitor":"%s","asked":"/jar/%s","answer":"no cookies for you"}`,
+					t.Unix(), r.IntN(1000), ip, secrets[r.IntN(len(secrets))])
 			},
 		},
 		{
-			name: "sshd", file: "sshd.local", filter: "sshd", log: logs + "/auth.log",
-			perDay: 9, banTime: 3600,
+			name: "clock-dwarfs", file: "clock-dwarfs.local", filter: "clock-dwarfs", log: logs + "/clocktower.log",
+			perDay: 9, banTime: 6 * 3600,
 			line: func(t time.Time, ip string, r *rand.Rand) string {
-				return fmt.Sprintf("%s host sshd[%d]: Failed password for invalid user %s from %s port %d ssh2",
-					t.Format(time.Stamp), 1000+r.IntN(60000), users[r.IntN(len(users))], ip, 30000+r.IntN(30000))
+				return fmt.Sprintf("%s tower clockwork[%d]: hands wound back %d hours by %s",
+					t.Format(time.Stamp), 100+r.IntN(900), 1+r.IntN(11), ip)
 			},
 		},
 		{
-			name: "mailio", file: "mailio.local", filter: "mailio", log: logs + "/mailio.log",
-			perDay: 5, banTime: 86400,
+			name: "jelly-bombers", file: "jelly-bombers.local", filter: "jelly-bombers", log: logs + "/jelly-factory.log",
+			perDay: 5, banTime: 2 * 86400,
 			line: func(t time.Time, ip string, r *rand.Rand) string {
-				via := []string{"imap", "submission", "smtps", "admin"}[r.IntN(4)]
-				return fmt.Sprintf(`{"time":"%s","level":"WARN","msg":"password refused","ip":"%s","via":"%s"}`,
-					t.Format(time.RFC3339Nano), ip, via)
+				return fmt.Sprintf(`{"when":"%s","level":"warn","event":"jelly bomb","thrower":"%s","flavour":"%s","splat":"window %d"}`,
+					t.Format(time.RFC3339), ip, flavours[r.IntN(len(flavours))], 1+r.IntN(12))
 			},
 		},
 		{
-			name: "nextcloud", file: "nextcloud.local", filter: "nextcloud", log: logs + "/nextcloud.log",
-			perDay: 1.2, banTime: 86400,
+			name: "sock-goblins", file: "sock-goblins.local", filter: "sock-goblins", log: logs + "/laundry.log",
+			perDay: 1.2, banTime: 4 * 3600,
 			line: func(t time.Time, ip string, r *rand.Rand) string {
-				return fmt.Sprintf(`{"reqId":"%08x","level":2,"time":"%s","remoteAddr":"%s","user":"--","app":"core","method":"POST","url":"/login","message":"Login failed: '%s' (Remote IP: '%s')"}`,
-					r.Uint32(), t.Format(time.RFC3339), ip, users[r.IntN(len(users))], ip)
+				return fmt.Sprintf("%s [drum %d] one %s sock of a pair taken by %s:%d",
+					t.Format("2006-01-02 15:04:05"), 1+r.IntN(8), colours[r.IntN(len(colours))], ip, 30000+r.IntN(30000))
 			},
 		},
 		{
-			name: "gitea", file: "gitea.local", filter: "gitea", log: logs + "/gitea.log",
-			perDay: 0.4, banTime: 14400,
+			name: "moon-borrowers", file: "moon-borrowers.local", filter: "moon-borrowers", log: logs + "/observatory.log",
+			perDay: 0.4, banTime: 3 * 86400,
 			line: func(t time.Time, ip string, r *rand.Rand) string {
-				return fmt.Sprintf("%s ...rs/web/auth/auth.go:%d:SignInPost() [I] Failed authentication attempt for %s from %s:%d: user does not exist",
-					t.Format("2006/01/02 15:04:05"), 200+r.IntN(40), users[r.IntN(len(users))], ip, 30000+r.IntN(30000))
+				return fmt.Sprintf(`{"t":%d,"telescope":"%s","note":"tried to borrow the moon","from":"%s"}`,
+					t.Unix(), telescopes[r.IntN(len(telescopes))], ip)
 			},
 		},
 		{
-			name: "f2b", file: "f2b.local", filter: "f2b", log: logs + "/f2b-web.log",
-			perDay: 0.15, banTime: 86400,
+			name: "puddle-splashers", file: "puddle-splashers.local", filter: "puddle-splashers", log: logs + "/rainwatch.log",
+			perDay: 0.15, banTime: 3600,
 			line: func(t time.Time, ip string, r *rand.Rand) string {
-				return fmt.Sprintf(`{"time":"%s","level":"WARN","msg":"password refused","ip":"%s"}`, t.Format(time.RFC3339Nano), ip)
+				return fmt.Sprintf("%s gutter rainwatch: %s splashed puddle #%d in wellies",
+					t.Format(time.Stamp), ip, 1+r.IntN(40))
 			},
 		},
 	}
@@ -78,6 +82,9 @@ func jails(logs string) []jail {
 
 // configFiles are the edited configuration the demo starts with.
 func configFiles(logs string) map[string]string {
+	jail := func(name, comment, extra string) string {
+		return comment + "[" + name + "]\nenabled  = true\nfilter   = " + name + "\n" + extra
+	}
 	return map[string]string{
 		"settings/fail2ban.local": `# fail2ban's own settings. f2b keeps 90 days of bans unless dbpurgeage says otherwise.
 [DEFAULT]
@@ -86,87 +93,54 @@ dbpurgeage = 90d
 `,
 		"jails/defaults.local": `# What every jail does unless it says otherwise.
 [DEFAULT]
-# Never ban the host itself, or the office.
+# Never ban the lighthouse keeper.
 ignoreip  = 127.0.0.1/8 ::1 198.51.100.10
-bantime   = 1d
-findtime  = 10m
-maxretry  = 5
-# Published containers' traffic passes DOCKER-USER, not INPUT, and HTTP/3 comes over UDP.
-# Keys of the jail: chain=… in banaction's brackets is overridden.
+bantime   = 3h
+findtime  = 15m
+maxretry  = 4
 banaction = iptables-allports
-chain     = DOCKER-USER
-protocol  = all
 `,
-		"jails/sshd.local": `[sshd]
-enabled   = true
-mode      = aggressive
-port      = ssh
-logpath   = ` + logs + `/auth.log
-# sshd is the host's, not a container's.
-chain     = INPUT
-bantime   = 1h
-`,
-		"jails/scanners.local": `# Anything asking for WordPress, phpMyAdmin or a .git directory.
-[scanners]
-enabled  = true
-filter   = caddy-scanners
-logpath  = ` + logs + `/caddy.log
-maxretry = 3
-`,
-		"jails/mailio.local": `[mailio]
-enabled  = true
-filter   = mailio
-logpath  = ` + logs + `/mailio.log
-`,
-		"jails/nextcloud.local": `[nextcloud]
-enabled  = true
-filter   = nextcloud
-logpath  = ` + logs + `/nextcloud.log
-maxretry = 3
-`,
-		"jails/gitea.local": `[gitea]
-enabled  = true
-filter   = gitea
-logpath  = ` + logs + `/gitea.log
-maxretry = 3
-bantime  = 4h
-findtime = 4h
-`,
-		"jails/f2b.local": `# Wrong passwords at this interface.
-[f2b]
-enabled  = true
-filter   = f2b
-logpath  = ` + logs + `/f2b-web.log
-maxretry = 5
-`,
-		"filters/caddy-scanners.local": `# Caddy's JSON access log: requests for well-known administrative paths.
+		"jails/cookie-snitches.local": jail("cookie-snitches", "# Anybody at the back door asking for the recipe.\n",
+			"logpath  = "+logs+"/cookie-jar.log\nmaxretry = 3\nbantime  = 12h\n"),
+		"jails/clock-dwarfs.local": jail("clock-dwarfs", "# Whoever winds the tower's hands back.\n",
+			"logpath  = "+logs+"/clocktower.log\nbantime  = 6h\n"),
+		"jails/jelly-bombers.local": jail("jelly-bombers", "",
+			"logpath  = "+logs+"/jelly-factory.log\nbantime  = 2d\n"),
+		"jails/sock-goblins.local": jail("sock-goblins", "# One sock of a pair, never both.\n",
+			"logpath  = "+logs+"/laundry.log\nmaxretry = 3\nfindtime = 4h\nbantime  = 4h\n"),
+		"jails/moon-borrowers.local": jail("moon-borrowers", "",
+			"logpath  = "+logs+"/observatory.log\nmaxretry = 2\nbantime  = 3d\n"),
+		"jails/puddle-splashers.local": jail("puddle-splashers", "",
+			"logpath  = "+logs+"/rainwatch.log\nmaxretry = 6\nbantime  = 1h\n"),
+		"filters/cookie-snitches.local": `# The cookie jar's door log: a visitor at the back door asking for what is not on the menu.
 [Definition]
 
-dirs  = (wp-admin|phpmyadmin|phpMyAdmin|administrator)\/
-files = (wp-login\.php|admin\.php)
-cvs   = \/\.(git|svn|bzr|hq)\/
+secret = (?:recipe|grandma-notes|vault|secret-sprinkles)
 
-failregex = ^{.*"remote_ip":"<HOST>".*"uri":"[^"]*\/(?:%(dirs)s|%(files)s)[^"]*"
-            ^{.*"remote_ip":"<HOST>".*"uri":"[^"]*%(cvs)s[^"]*"
+failregex = ^\{"at":[^,]*,"door":"back","visitor":"<HOST>","asked":"/jar/%(secret)s[^"]*"
 
 ignoreregex =
 `,
-		"filters/mailio.local": `[Definition]
-failregex = ^\{.*"msg":"password refused".*"ip":"<ADDR>"
-ignoreregex =
-`,
-		"filters/nextcloud.local": `# Nextcloud's refused sign-ins, from its JSON log.
+		"filters/clock-dwarfs.local": `# The clocktower's clockwork, saying who wound its hands back.
 [Definition]
-failregex = ^.*"remoteAddr":"<HOST>".*"message":"Login failed:
+failregex = clockwork\[\d+\]: hands wound back \d+ hours? by <HOST>$
 ignoreregex =
 `,
-		"filters/gitea.local": `# Gitea's refused sign-ins.
+		"filters/jelly-bombers.local": `[Definition]
+failregex = ^\{"when":"[^"]*","level":"warn","event":"jelly bomb","thrower":"<ADDR>"
+ignoreregex =
+`,
+		"filters/sock-goblins.local": `# The laundry's drums: a sock taken, and from where.
 [Definition]
-failregex = ^.*Failed authentication attempt for .* from <ADDR>:\d+:
+failregex = \[drum \d+\] one \S+ sock of a pair taken by <ADDR>:\d+$
 ignoreregex =
 `,
-		"filters/f2b.local": `[Definition]
-failregex = ^\{.*"msg":"password refused".*"ip":"<ADDR>"
+		"filters/moon-borrowers.local": `[Definition]
+failregex = ^\{"t":[^,]*,"telescope":"[^"]*","note":"tried to borrow the moon","from":"<ADDR>"\}
+ignoreregex =
+`,
+		"filters/puddle-splashers.local": `[Definition]
+failregex = rainwatch: <HOST> splashed puddle #\d+
 ignoreregex =
 `,
 	}
@@ -233,21 +207,20 @@ actionunban = <iptables> -D f2b-<name> -s <ip> -j <blocktype>
 func background(j jail, t time.Time, r *rand.Rand) string {
 	ip := fmt.Sprintf("198.51.100.%d", 20+r.IntN(200))
 	switch j.name {
-	case "scanners":
-		paths := []string{"/", "/products", "/cart", "/favicon.ico", "/assets/app.js", "/about"}
-		return fmt.Sprintf(`{"level":"info","ts":%d.%03d,"logger":"http.log.access","msg":"handled request","request":{"remote_ip":"%s","proto":"HTTP/2.0","method":"GET","host":"shop.example.com","uri":"%s"},"status":200}`,
-			t.Unix(), r.IntN(1000), ip, paths[r.IntN(len(paths))])
-	case "sshd":
-		return fmt.Sprintf("%s host sshd[%d]: Accepted publickey for deploy from %s port %d ssh2",
-			t.Format(time.Stamp), 1000+r.IntN(60000), ip, 30000+r.IntN(30000))
-	case "mailio":
-		return fmt.Sprintf(`{"time":"%s","level":"INFO","msg":"message delivered","account":"ac_01JD0000000000000000000000"}`, t.Format(time.RFC3339Nano))
-	case "nextcloud":
-		return fmt.Sprintf(`{"reqId":"%08x","level":1,"time":"%s","remoteAddr":"%s","user":"alice","app":"files","method":"PROPFIND","url":"/remote.php/dav/files/alice/","message":"Sync finished"}`, r.Uint32(), t.Format(time.RFC3339), ip)
-	case "gitea":
-		return fmt.Sprintf("%s ...ers/web/repo/view.go:%d:Home() [I] Request finished for %s: 200 OK", t.Format("2006/01/02 15:04:05"), 100+r.IntN(40), ip)
+	case "cookie-snitches":
+		cookies := []string{"oatmeal", "choc-chip", "ginger", "snickerdoodle", "shortbread"}
+		return fmt.Sprintf(`{"at":%d.%03d,"door":"front","visitor":"%s","asked":"/cookies/%s","answer":"here you go"}`,
+			t.Unix(), r.IntN(1000), ip, cookies[r.IntN(len(cookies))])
+	case "clock-dwarfs":
+		return fmt.Sprintf("%s tower clockwork[%d]: chimed %d times for the square", t.Format(time.Stamp), 100+r.IntN(900), 1+r.IntN(12))
+	case "jelly-bombers":
+		return fmt.Sprintf(`{"when":"%s","level":"info","event":"jar sealed","flavour":"%s"}`, t.Format(time.RFC3339), flavours[r.IntN(len(flavours))])
+	case "sock-goblins":
+		return fmt.Sprintf("%s [drum %d] cycle finished, %d pairs folded", t.Format("2006-01-02 15:04:05"), 1+r.IntN(8), 2+r.IntN(20))
+	case "moon-borrowers":
+		return fmt.Sprintf(`{"t":%d,"telescope":"%s","note":"star catalogued"}`, t.Unix(), telescopes[r.IntN(len(telescopes))])
 	default:
-		return fmt.Sprintf(`{"time":"%s","level":"INFO","msg":"signed in","ip":"%s"}`, t.Format(time.RFC3339Nano), ip)
+		return fmt.Sprintf("%s gutter rainwatch: %d mm since noon", t.Format(time.Stamp), r.IntN(30))
 	}
 }
 
