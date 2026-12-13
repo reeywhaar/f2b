@@ -596,3 +596,49 @@ func TestPastedLinesEndInANewlineSoTheLastOneCounts(t *testing.T) {
 		}
 	}
 }
+
+func TestAJailKeepsItsColorAndANewOneTakesTheNext(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "colors.json")
+	bans := map[string]int64{"appstore": 0, "scanners": 36, "sshd": 4, "sshd-slow": 87}
+	known := func() map[string]int64 { return maps.Clone(bans) }
+
+	c := &Colors{Path: path}
+	got, err := c.Number([]string{"sshd"}, known)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Every jail known is numbered with the first one asked about, busiest first.
+	if got["sshd"] != 3 {
+		t.Fatalf("sshd is %d", got["sshd"])
+	}
+	all, _ := c.Number([]string{"appstore", "scanners", "sshd", "sshd-slow"}, known)
+	if want := map[string]int{"sshd-slow": 1, "scanners": 2, "sshd": 3, "appstore": 4}; !maps.Equal(all, want) {
+		t.Fatalf("got %v", all)
+	}
+
+	// Kept on disk; a new jail takes the next number, whatever it bans, and moves nobody.
+	bans["newcomer"] = 1000
+	again := &Colors{Path: path}
+	got, _ = again.Number([]string{"newcomer", "sshd-slow", "appstore"}, known)
+	if want := map[string]int{"newcomer": 5, "sshd-slow": 1, "appstore": 4}; !maps.Equal(got, want) {
+		t.Fatalf("got %v", got)
+	}
+}
+
+func TestJailsAndStatsSayEachJailsColor(t *testing.T) {
+	s, _, _, _ := server(t)
+	_, out := do(t, s, "GET", "/api/jails", "")
+	jails := out["jails"].([]any)
+	// The stub runs sshd and app; neither has banned, so they go by name.
+	if c := jails[0].(map[string]any)["color"]; c != float64(2) {
+		t.Fatalf("sshd's color is %v", c)
+	}
+	if c := jails[1].(map[string]any)["color"]; c != float64(1) {
+		t.Fatalf("app's color is %v", c)
+	}
+	_, stats := do(t, s, "GET", "/api/stats?days=7", "")
+	if _, ok := stats["colors"].(map[string]any); !ok {
+		t.Fatalf("stats say no colors: %v", stats)
+	}
+}

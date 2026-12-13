@@ -46,8 +46,14 @@ or those after `after`. `epoch` names the engine's run; a cursor from another ru
 ## Jails and bans
 
 `GET /api/jails` — every running jail: `name`, `failedNow`, `failedTotal`, `bannedNow`,
-`bannedTotal`, `logs`, `findTime`, `banTime`, `maxRetry`, and `file` and `filter`, the edited
-file that defines it and the filter it names there.
+`bannedTotal`, `logs`, `findTime`, `banTime`, `maxRetry`, `file` and `filter`, the edited
+file that defines it and the filter it names there, and `color`.
+
+`color` is the number of the jail's color on the charts, from 1. The engine gives a jail one the
+first time it sees it and keeps it in `/data/colors.json`, so a jail is the same color on every
+chart, range and browser, and a new jail takes the next number without moving anybody's. Jails
+first seen together, as every jail is on the first start, are numbered busiest first. Not in
+`/api/v1`.
 
 `GET /api/bans` — every ban in force: `jail`, `ip`, `at`, `duration`, `until` (0 for good or
 unknown), `count` (which ban of this address in this jail), `failures`, `matches` (the log lines).
@@ -63,8 +69,9 @@ also deletes the address's earlier bans in that jail from its database. `204`.
 up to 500. Pass `next` as `before` for the page after; `0` is the end.
 
 `GET /api/stats?days=` — `{days, from, jails, perDay: [{day, total, byJail}], bans, ips, repeat,
-lastDay, top: [{ip, bans, last, jails}]}` over the days up to today, UTC. `days` is 1 to 366, 30
-by default.
+lastDay, top: [{ip, bans, last, jails}], colors}` over the days up to today, UTC. `days` is 1 to
+366, 30 by default. `colors` is each jail's `color`, as `GET /api/jails` says it, for a jail in
+`jails` that may no longer run.
 
 ## Files
 

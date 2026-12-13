@@ -146,6 +146,7 @@ func runEngine() error {
 		Live:     sup.Dir,
 		Scratch:  filepath.Join(app.RunDir, "scratch"),
 		Logs:     engine.LogPlaces{Mounts: engine.ReadOnlyMounts(), Data: l.Data},
+		Colors:   &engine.Colors{Path: l.Colors},
 	}
 	sup.Prepare = srv.PrepareLive
 

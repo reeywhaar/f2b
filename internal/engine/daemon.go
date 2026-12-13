@@ -73,6 +73,9 @@ type Jail struct {
 	// options: both filled in by the API, from what is edited.
 	File   *FileRef `json:"file"`
 	Filter string   `json:"filter"`
+	// Color is its color's number, from 1, which it keeps: see Colors. The interface's, filled in
+	// by its API and not /api/v1's.
+	Color int `json:"color,omitempty"`
 }
 
 // FileRef names an edited file.

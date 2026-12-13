@@ -52,7 +52,7 @@ func New(ctx context.Context, l app.Layout, log *slog.Logger, at time.Time) (htt
 	logs := filepath.Join(l.Data, "logs")
 	stockDir := filepath.Join(l.Data, "demo-stock")
 	run := filepath.Join(l.Data, "run")
-	for _, p := range []string{l.Config, logs, stockDir, run, l.Database, l.Log, l.Log + ".1"} {
+	for _, p := range []string{l.Config, logs, stockDir, run, l.Database, l.Log, l.Log + ".1", l.Colors} {
 		if err := os.RemoveAll(p); err != nil {
 			return nil, err
 		}
@@ -141,6 +141,8 @@ func New(ctx context.Context, l app.Layout, log *slog.Logger, at time.Time) (htt
 		Live:     live,
 		Scratch:  filepath.Join(run, "scratch"),
 		Now:      clock,
+		// Made afresh with the jails, so a demo's colors are the same on every run.
+		Colors: &engine.Colors{Path: l.Colors},
 		// The demo's jails read logs in its data directory; whatever is mounted into its container
 		// read-only is listed beside them, as the engine lists it.
 		Logs: engine.LogPlaces{Mounts: engine.ReadOnlyMounts(), Data: l.Data},

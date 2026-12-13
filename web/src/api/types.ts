@@ -81,6 +81,8 @@ export type Jail = {
   file: FileRef | null;
   /** The filter it names, without options, or its own name. */
   filter: string;
+  /** Its color's number, from 1, which it keeps. */
+  color: number;
 };
 
 export type Ban = {
@@ -102,6 +104,8 @@ export type Stats = {
   days: number;
   from: number;
   jails: string[];
+  /** Each jail's color's number, from 1, which it keeps. */
+  colors: Record<string, number>;
   perDay: { day: string; total: number; byJail: Record<string, number> }[];
   bans: number;
   ips: number;

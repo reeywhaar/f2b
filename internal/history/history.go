@@ -231,6 +231,32 @@ type Offender struct {
 
 const day = 24 * 60 * 60
 
+// BanCounts is how many bans each jail in the database has had, over all it keeps.
+func (d *DB) BanCounts(ctx context.Context) (map[string]int64, error) {
+	out := map[string]int64{}
+	db, err := d.conn()
+	if errors.Is(err, errMissing) {
+		return out, nil
+	}
+	if err != nil {
+		return out, err
+	}
+	rows, err := db.QueryContext(ctx, `SELECT jail, COUNT(*) FROM bans GROUP BY jail`)
+	if err != nil {
+		return out, fmt.Errorf("counting bans by jail: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var jail string
+		var n int64
+		if err := rows.Scan(&jail, &n); err != nil {
+			return out, err
+		}
+		out[jail] = n
+	}
+	return out, rows.Err()
+}
+
 // Stats counts the days up to and including today, UTC.
 func (d *DB) Stats(ctx context.Context, days int, now time.Time) (Stats, error) {
 	today := now.UTC().Truncate(24 * time.Hour).Unix()

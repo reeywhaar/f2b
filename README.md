@@ -147,6 +147,7 @@ docker exec f2b-web f2b admin invite [name]   # lets somebody in, under that nam
   engine.sock         the engine's API, which the web reaches
   admins.json         the admins, their links and sessions: passwords as bcrypt, the rest as digests
   tokens.json         the API tokens issued, as digests
+  colors.json         each jail's color on the charts, given once and kept
 ```
 
 The files in `fail2ban/` are plain files. Anything that edits them works; the engine reads them

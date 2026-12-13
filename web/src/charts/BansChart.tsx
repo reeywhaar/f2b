@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import type { Stats } from "@app/api/types";
-import { other } from "@app/charts/colors";
+import { colorOf } from "@app/charts/colors";
 import { count, day } from "@app/format";
 
 const height = 200;
@@ -29,8 +29,7 @@ export function BansChart({
     const t = new Map<string, number>();
     for (const d of stats.perDay) {
       for (const [jail, n] of Object.entries(d.byJail)) {
-        const name = colors.get(jail) === other ? "Other" : jail;
-        t.set(name, (t.get(name) ?? 0) + n);
+        t.set(jail, (t.get(jail) ?? 0) + n);
       }
     }
     return t;
@@ -70,37 +69,24 @@ export function BansChart({
         </button>
       </div>
       {table ? (
-        <DayTable stats={stats} series={series} colors={colors} />
+        <DayTable stats={stats} series={series} />
       ) : (
-        <Bars stats={stats} series={series} colors={colors} />
+        <Bars stats={stats} series={series} />
       )}
     </div>
   );
 }
 
+/** A series a jail, by name, each in its own color. */
 function seriesOf(stats: Stats, colors: Map<string, string>): Series[] {
-  const named = stats.jails
-    .filter((j) => colors.get(j) !== other)
+  return stats.jails
     .toSorted()
-    .map((name) => ({ name, color: colors.get(name)! }));
-  if (stats.jails.some((j) => colors.get(j) === other)) {
-    named.push({ name: "Other", color: other });
-  }
-  return named;
+    .map((name) => ({ name, color: colors.get(name) ?? colorOf(undefined) }));
 }
 
-/** A day's counts by series, Other summed. */
-function byseries(
-  d: Stats["perDay"][number],
-  colors: Map<string, string>,
-): Map<string, number> {
-  const m = new Map<string, number>();
-  for (const [jail, n] of Object.entries(d.byJail)) {
-    const name =
-      colors.get(jail) === other || !colors.has(jail) ? "Other" : jail;
-    m.set(name, (m.get(name) ?? 0) + n);
-  }
-  return m;
+/** A day's counts by series. */
+function byseries(d: Stats["perDay"][number]): Map<string, number> {
+  return new Map(Object.entries(d.byJail));
 }
 
 /** A round number at or above max, and the ticks to it. */
@@ -114,15 +100,7 @@ function scale(max: number): number[] {
   return ticks;
 }
 
-function Bars({
-  stats,
-  series,
-  colors,
-}: {
-  stats: Stats;
-  series: Series[];
-  colors: Map<string, string>;
-}) {
+function Bars({ stats, series }: { stats: Stats; series: Series[] }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(600);
   const [hover, setHover] = useState<number | null>(null);
@@ -182,7 +160,7 @@ function Bars({
         ))}
         {days.map((d, i) => {
           const x = pad.left + i * band + (band - barW) / 2;
-          const parts = byseries(d, colors);
+          const parts = byseries(d);
           let base = 0;
           const segs = series
             .map((s) => ({ s, n: parts.get(s.name) ?? 0 }))
@@ -247,7 +225,6 @@ function Bars({
         <Readout
           d={shown}
           series={series}
-          colors={colors}
           left={pad.left + hover! * band + band / 2}
           width={width}
         />
@@ -259,17 +236,15 @@ function Bars({
 function Readout({
   d,
   series,
-  colors,
   left,
   width,
 }: {
   d: Stats["perDay"][number];
   series: Series[];
-  colors: Map<string, string>;
   left: number;
   width: number;
 }) {
-  const parts = byseries(d, colors);
+  const parts = byseries(d);
   const flip = left > width / 2;
   return (
     <div
@@ -302,15 +277,7 @@ function Readout({
   );
 }
 
-function DayTable({
-  stats,
-  series,
-  colors,
-}: {
-  stats: Stats;
-  series: Series[];
-  colors: Map<string, string>;
-}) {
+function DayTable({ stats, series }: { stats: Stats; series: Series[] }) {
   return (
     <div className="scroll-thin max-h-80 overflow-auto rounded-md border border-line">
       <table className="w-full text-left text-xs tabular-nums">
@@ -327,7 +294,7 @@ function DayTable({
         </thead>
         <tbody>
           {stats.perDay.toReversed().map((d) => {
-            const parts = byseries(d, colors);
+            const parts = byseries(d);
             return (
               <tr key={d.day} className="border-t border-line">
                 <td className="px-3 py-1">{day(d.day)}</td>

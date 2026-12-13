@@ -50,6 +50,9 @@ type Layout struct {
 	Admins string
 	// Tokens are the API tokens the web has issued: a digest of each, never the token.
 	Tokens string
+	// Colors are the number of each jail's color on the charts, which the engine gives a jail
+	// once and keeps.
+	Colors string
 }
 
 func LayoutOf(data string) Layout {
@@ -61,5 +64,6 @@ func LayoutOf(data string) Layout {
 		Socket:   filepath.Join(data, "engine.sock"),
 		Admins:   filepath.Join(data, "admins.json"),
 		Tokens:   filepath.Join(data, "tokens.json"),
+		Colors:   filepath.Join(data, "colors.json"),
 	}
 }

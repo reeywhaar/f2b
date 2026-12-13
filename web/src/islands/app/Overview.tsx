@@ -36,11 +36,7 @@ export function Overview({ days }: { days: number }) {
     refetchInterval: 30000,
   });
   const colors = useMemo(
-    () =>
-      jailColors([
-        ...(jails.data?.jails.map((j) => j.name) ?? []),
-        ...(stats.data?.jails ?? []),
-      ]),
+    () => jailColors(jails.data?.jails ?? [], stats.data?.colors),
     [jails.data, stats.data],
   );
   const bannedNow = jails.data?.jails.reduce((n, j) => n + j.bannedNow, 0);

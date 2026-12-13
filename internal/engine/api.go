@@ -38,7 +38,9 @@ type Server struct {
 	Scratch string
 	// Logs are where logs are read from, for the tester and the list of them.
 	Logs LogPlaces
-	Now  func() time.Time
+	// Colors are the jails' colors on the interface's charts; unset, they are kept in memory.
+	Colors *Colors
+	Now    func() time.Time
 
 	// mu holds one change to the configuration at a time, from the first check to the reload.
 	mu  sync.Mutex
@@ -49,6 +51,9 @@ type Server struct {
 func (s *Server) Handler() http.Handler {
 	if s.Now == nil {
 		s.Now = time.Now
+	}
+	if s.Colors == nil {
+		s.Colors = &Colors{}
 	}
 	m := http.NewServeMux()
 	m.HandleFunc("GET /healthz", s.healthz)
@@ -113,6 +118,14 @@ func (s *Server) jails(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.fail(w, r, err)
 		return
+	}
+	names := make([]string, len(jails))
+	for i, j := range jails {
+		names[i] = j.Name
+	}
+	colors := s.colorsOf(r.Context(), names)
+	for i := range jails {
+		jails[i].Color = colors[jails[i].Name]
 	}
 	reply.JSON(w, http.StatusOK, map[string]any{"jails": jails})
 }
@@ -287,7 +300,11 @@ func (s *Server) stats(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	reply.JSON(w, http.StatusOK, st)
+	// Each jail's color's number, for the chart: the interface's, and not /api/v1's.
+	reply.JSON(w, http.StatusOK, struct {
+		history.Stats
+		Colors map[string]int `json:"colors"`
+	}{st, s.colorsOf(r.Context(), st.Jails)})
 }
 
 func (s *Server) listFiles(w http.ResponseWriter, r *http.Request) {
