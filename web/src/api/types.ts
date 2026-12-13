@@ -117,6 +117,8 @@ export type File = {
   modified: number;
   version: string;
   sections: string[];
+  /** Sections its own enabled turns off, theirs or else its [DEFAULT]'s. */
+  disabled: string[];
 };
 
 export type Result = { ok: boolean; output: string };

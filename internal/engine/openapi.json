@@ -2234,6 +2234,13 @@
               "description": "Its bracketed sections but DEFAULT and INCLUDES: in a jail file, its jails."
             }
           },
+          "disabled": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "Sections whose enabled, their own or else the file's [DEFAULT]'s, is false. One not here may still not run: GET /api/v1/jails is what fail2ban runs."
+            }
+          },
           "content": {
             "type": "string",
             "description": "The whole file; only where one file is asked for."

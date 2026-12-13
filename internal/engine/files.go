@@ -93,6 +93,10 @@ type File struct {
 	// Sections are the bracketed names in it other than DEFAULT and INCLUDES: in a jail file, the
 	// jails it defines.
 	Sections []string `json:"sections"`
+	// Disabled are the sections it turns off: whose enabled, their own or else the file's
+	// [DEFAULT]'s, is false. Whether one that says nothing runs is the rest of the configuration's
+	// to decide, and fail2ban's list of running jails the place to find out.
+	Disabled []string `json:"disabled"`
 }
 
 // Files is the edited configuration on disk.
@@ -164,6 +168,7 @@ func (fs_ *Files) Read(k Kind, name string) (File, string, error) {
 		Modified: info.ModTime().Unix(),
 		Version:  VersionOf(string(b)),
 		Sections: sections(string(b)),
+		Disabled: disabled(string(b)),
 	}, string(b), nil
 }
 
@@ -232,6 +237,52 @@ func sections(content string) []string {
 		}
 	}
 	return out
+}
+
+// disabled are the sections whose enabled, their own or else the file's [DEFAULT]'s, fail2ban
+// reads as false.
+func disabled(content string) []string {
+	own := map[string]string{}
+	var section, fallback string
+	for _, line := range strings.Split(content, "\n") {
+		if m := sectionPattern.FindStringSubmatch(line); m != nil {
+			section = strings.TrimSpace(m[1])
+			continue
+		}
+		m := keyLine.FindStringSubmatch(line)
+		if m == nil || m[1] != "enabled" {
+			continue
+		}
+		switch {
+		case strings.EqualFold(section, "DEFAULT"):
+			fallback = m[2]
+		case section != "":
+			own[section] = m[2]
+		}
+	}
+	out := []string{}
+	for _, s := range sections(content) {
+		v, ok := own[s]
+		if !ok {
+			v = fallback
+		}
+		if isFalse(v) {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// isFalse is whether fail2ban reads a value as false: false, no, off or 0, in any case, and
+// whatever comment follows it on the line.
+func isFalse(v string) bool {
+	word, _, _ := strings.Cut(strings.TrimSpace(v), " ")
+	word, _, _ = strings.Cut(word, "\t")
+	switch strings.ToLower(word) {
+	case "false", "no", "off", "0":
+		return true
+	}
+	return false
 }
 
 func singular(k Kind) string {

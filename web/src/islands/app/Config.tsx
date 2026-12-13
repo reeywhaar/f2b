@@ -1,7 +1,7 @@
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 
-import { getFiles, getStock } from "@app/api/actions";
+import { getFiles, getJails, getStock } from "@app/api/actions";
 import { qk } from "@app/api/keys";
 import type { File, Kind } from "@app/api/types";
 import { Button } from "@app/components/Button";
@@ -70,6 +70,13 @@ const settings = [
 /** What is edited, by kind, and fail2ban's own files to read and override. */
 export function Config() {
   const files = useQuery({ queryKey: qk.files, queryFn: getFiles });
+  // What fail2ban runs, to say of a jail that is not; unknown while fail2ban does not answer.
+  const jails = useQuery({ queryKey: qk.jails, queryFn: getJails });
+  const running = useMemo(
+    () =>
+      jails.data ? new Set(jails.data.jails.map((j) => j.name)) : undefined,
+    [jails.data],
+  );
   const [adding, setAdding] = useState<(typeof lists)[number] | null>(null);
   const all = files.data?.files ?? [];
 
@@ -97,6 +104,7 @@ export function Config() {
               files={all.filter((f) => f.kind === l.kind)}
               kind={l.kind}
               dir={l.dir}
+              running={running}
             />
           </div>
         </Panel>
@@ -155,14 +163,17 @@ export function Config() {
   );
 }
 
-function Files({
+export function Files({
   files,
   kind,
   dir,
+  running,
 }: {
   files: File[];
   kind: Kind;
   dir: string;
+  /** The jails fail2ban runs, or undefined when that is not known. */
+  running?: Set<string>;
 }) {
   if (files.length === 0) {
     return <p className="text-sm text-faint">Nothing in {dir} yet.</p>;
@@ -175,9 +186,9 @@ function Files({
             href={paths.file(kind, f.name)}
             name={f.name}
             about={
-              kind === "jails" && f.sections.length > 0
-                ? `${f.sections.length === 1 ? "jail" : "jails"} ${f.sections.join(", ")}`
-                : ""
+              kind === "jails" && f.sections.length > 0 ? (
+                <JailsIn file={f} running={running} />
+              ) : null
             }
             size={f.size}
             modified={f.modified}
@@ -185,6 +196,35 @@ function Files({
         </li>
       ))}
     </ul>
+  );
+}
+
+/**
+ * The jails a file defines, each said to be off where it is: disabled by the file's own enabled,
+ * or not run by fail2ban though the file does not turn it off, which wants looking at. A jail
+ * fail2ban runs is just its name; nothing is said of one while fail2ban's list is not known.
+ */
+function JailsIn({ file, running }: { file: File; running?: Set<string> }) {
+  return (
+    <>
+      {file.sections.length === 1 ? "jail " : "jails "}
+      {file.sections.map((name, i) => {
+        const disabled = file.disabled.includes(name);
+        const stopped =
+          !disabled && running !== undefined && !running.has(name);
+        return (
+          <Fragment key={name}>
+            {i > 0 ? ", " : null}
+            {name}
+            {disabled ? (
+              <span className="text-faint"> (disabled)</span>
+            ) : stopped ? (
+              <span className="text-warn"> (not running)</span>
+            ) : null}
+          </Fragment>
+        );
+      })}
+    </>
   );
 }
 
@@ -202,7 +242,7 @@ function FileRow({
 }: {
   href: string;
   name: string;
-  about: string;
+  about: ReactNode;
   /** Neither, for a settings file not made yet. */
   size?: number;
   modified?: number;

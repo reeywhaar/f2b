@@ -50,6 +50,7 @@ const file = {
   modified: 0,
   version: "v1",
   sections: ["Definition"],
+  disabled: [],
 };
 
 afterEach(() => vi.clearAllMocks());

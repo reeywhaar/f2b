@@ -145,6 +145,30 @@ func TestSectionsNameTheJailsInAFile(t *testing.T) {
 	}
 }
 
+func TestAJailIsDisabledByItsOwnEnabledOrElseItsFilesDefault(t *testing.T) {
+	content := `[DEFAULT]
+enabled = false
+
+[off-by-default]
+filter = a
+
+[on]
+enabled = true
+
+[off]
+enabled = No   ; until the log is there
+
+[unsaid-on]
+enabled = %(on_by)s
+`
+	if got := disabled(content); !slices.Equal(got, []string{"off-by-default", "off"}) {
+		t.Fatalf("got %v", got)
+	}
+	if got := disabled("[a]\nenabled = true\n[b]\nfilter = b\n"); len(got) != 0 {
+		t.Fatalf("a file that turns nothing off: %v", got)
+	}
+}
+
 // stubDaemon is a running fail2ban that remembers being restarted and what it banned and lifted,
 // with the actions it is given.
 type stubDaemon struct {

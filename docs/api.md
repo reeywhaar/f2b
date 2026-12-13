@@ -71,8 +71,10 @@ by default.
 Kinds are `jails` (`jail.d/`), `filters` (`filter.d/`), `actions` (`action.d/`) and `settings`
 (`fail2ban.local`, `jail.local`, `paths-overrides.local`). Names end in `.local` or `.conf`.
 
-`GET /api/files` — `{files: [{kind, name, size, modified, version, sections}]}`. `sections` are the
-bracketed names in a file other than DEFAULT and INCLUDES: in a jail file, its jails.
+`GET /api/files` — `{files: [{kind, name, size, modified, version, sections, disabled}]}`.
+`sections` are the bracketed names in a file other than DEFAULT and INCLUDES: in a jail file, its
+jails. `disabled` are those whose `enabled`, their own or else the file's `[DEFAULT]`'s, is false;
+one not there may still not run, and `GET /api/jails` is what fail2ban runs.
 
 `GET /api/files/{kind}/{name}` — `{file, content}`.
 
