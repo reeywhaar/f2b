@@ -67,29 +67,32 @@ export function Tokens() {
   const list = tokens.data?.tokens ?? [];
 
   return (
-    <Panel title="API tokens" state={tokens} dummy={<DummyRows count={2} />}>
+    <Panel
+      title="API tokens"
+      state={tokens}
+      dummy={<DummyRows count={2} />}
+      intro={
+        <>
+          API keys to access the{" "}
+          <a
+            href="/api/v1/openapi.json"
+            target="_blank"
+            rel="noreferrer"
+            className="underline underline-offset-2 hover:text-fg"
+          >
+            API
+          </a>
+          . Agent access generates a link with instructions for a coding agent.
+        </>
+      }
+      actions={
+        <>
+          <Button onClick={() => setInviting(true)}>Agent access…</Button>
+          <Button onClick={() => setCreating(true)}>New token…</Button>
+        </>
+      }
+    >
       <div className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="max-w-3xl flex-1 text-sm text-muted">
-            For scripts and agents. A token reaches{" "}
-            <code className="font-mono text-xs">/api/v1</code>, this engine in
-            JSON:API, described at{" "}
-            <a
-              href="/api/v1/openapi.json"
-              target="_blank"
-              rel="noreferrer"
-              className="font-mono text-xs underline-offset-2 hover:text-fg hover:underline"
-            >
-              /api/v1/openapi.json
-            </a>
-            . One that reads inspects everything and changes nothing; one that
-            reads and writes can also ban, edit and restart.
-          </p>
-          <div className="flex gap-2">
-            <Button onClick={() => setInviting(true)}>Agent access…</Button>
-            <Button onClick={() => setCreating(true)}>New token…</Button>
-          </div>
-        </div>
         {list.length ? (
           <ul className="flex flex-col divide-y divide-line rounded-lg border border-line bg-bg">
             {list.map((t) => (

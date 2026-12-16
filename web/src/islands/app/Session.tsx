@@ -72,27 +72,30 @@ export function Session() {
   };
 
   return (
-    <Panel title="Signing in" state={sessions} dummy={<DummyRows count={2} />}>
+    <Panel
+      title="Signing in"
+      state={sessions}
+      dummy={<DummyRows count={2} />}
+      intro={
+        <>
+          {me.data ? (
+            <>
+              Signed in as{" "}
+              <span className="font-medium text-fg">{me.data.admin.name}</span>
+              .{" "}
+            </>
+          ) : null}
+          A session expires in a month since last visit.
+        </>
+      }
+      actions={
+        <>
+          <Button onClick={() => setChanging(true)}>Change password…</Button>
+          <Button onClick={signOut}>Sign out</Button>
+        </>
+      }
+    >
       <div className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="max-w-3xl flex-1 text-sm text-muted">
-            {me.data ? (
-              <>
-                Signed in as{" "}
-                <span className="font-medium text-fg">
-                  {me.data.admin.name}
-                </span>
-                .{" "}
-              </>
-            ) : null}
-            A browser stays signed in for thirty days from its last visit. These
-            are the ones signed in as you, and where each was last used from.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Button onClick={() => setChanging(true)}>Change password…</Button>
-            <Button onClick={signOut}>Sign out</Button>
-          </div>
-        </div>
         <ul
           aria-label="Sessions"
           className="flex flex-col divide-y divide-line rounded-lg border border-line bg-bg"

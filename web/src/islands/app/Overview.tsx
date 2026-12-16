@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
@@ -9,7 +9,7 @@ import {
 } from "@app/api/actions";
 import { qk } from "@app/api/keys";
 import { messageOf } from "@app/api/transport";
-import type { Jail } from "@app/api/types";
+import type { Jail, Stats } from "@app/api/types";
 import { BansChart } from "@app/charts/BansChart";
 import { jailColors } from "@app/charts/colors";
 import { Button } from "@app/components/Button";
@@ -103,34 +103,7 @@ export function Overview({ days }: { days: number }) {
         dummy={<DummyRows count={4} />}
       >
         {stats.data?.top.length ? (
-          <div className="scroll-thin overflow-x-auto">
-            <table className="w-full text-left text-sm tabular-nums">
-              <thead className="text-xs text-muted">
-                <tr>
-                  <th className="py-1.5 pr-4 font-medium">Address</th>
-                  <th className="py-1.5 pr-4 text-right font-medium">Bans</th>
-                  <th className="py-1.5 pr-4 font-medium">Jails</th>
-                  <th className="py-1.5 font-medium">Last</th>
-                </tr>
-              </thead>
-              <tbody>
-                {stats.data.top.map((o) => (
-                  <tr key={o.ip} className="border-t border-line">
-                    <td className="py-1.5 pr-4 text-xs">
-                      <Address ip={o.ip} href={paths.history({ ip: o.ip })} />
-                    </td>
-                    <td className="py-1.5 pr-4 text-right">{count(o.bans)}</td>
-                    <td className="py-1.5 pr-4 text-muted">
-                      {o.jails.join(", ")}
-                    </td>
-                    <td className="py-1.5 whitespace-nowrap text-muted">
-                      {ago(o.last)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <MostBanned top={stats.data.top} />
         ) : (
           <p className="text-sm text-muted">
             Nobody was banned in these {days} days.
@@ -138,6 +111,84 @@ export function Overview({ days }: { days: number }) {
         )}
       </Panel>
     </Frame>
+  );
+}
+
+/**
+ * The addresses banned most: a table where there is room, and on a phone a card each, the
+ * address and how often on top and the jails and when under them, rather than four columns that
+ * broke a jail's name at its dash.
+ */
+function MostBanned({ top }: { top: Stats["top"] }) {
+  return (
+    <>
+      <ul className="flex flex-col divide-y divide-line rounded-lg border border-line bg-bg sm:hidden">
+        {top.map((o) => (
+          <li
+            key={o.ip}
+            className="flex flex-col gap-1 px-(--h-padding) py-2.5"
+          >
+            <div className="flex items-center gap-2">
+              <span className="min-w-0 text-xs">
+                <Address ip={o.ip} href={paths.history({ ip: o.ip })} />
+              </span>
+              <span className="flex-1" />
+              <span className="text-sm whitespace-nowrap tabular-nums">
+                {count(o.bans)}
+                <span className="text-faint">
+                  {o.bans === 1 ? " ban" : " bans"}
+                </span>
+              </span>
+            </div>
+            <p className="text-xs text-muted tabular-nums">
+              <JailNames names={o.jails} /> · last {ago(o.last)}
+            </p>
+          </li>
+        ))}
+      </ul>
+      <div className="scroll-thin hidden overflow-x-auto sm:block">
+        <table className="w-full text-left text-sm tabular-nums">
+          <thead className="text-xs text-muted">
+            <tr>
+              <th className="py-1.5 pr-4 font-medium">Address</th>
+              <th className="py-1.5 pr-4 text-right font-medium">Bans</th>
+              <th className="py-1.5 pr-4 font-medium">Jails</th>
+              <th className="py-1.5 font-medium">Last</th>
+            </tr>
+          </thead>
+          <tbody>
+            {top.map((o) => (
+              <tr key={o.ip} className="border-t border-line">
+                <td className="py-1.5 pr-4 text-xs">
+                  <Address ip={o.ip} href={paths.history({ ip: o.ip })} />
+                </td>
+                <td className="py-1.5 pr-4 text-right">{count(o.bans)}</td>
+                <td className="py-1.5 pr-4 text-muted">
+                  <JailNames names={o.jails} />
+                </td>
+                <td className="py-1.5 whitespace-nowrap text-muted">
+                  {ago(o.last)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
+/** Jails' names, a line breaking between them and never at a dash inside one. */
+function JailNames({ names }: { names: string[] }) {
+  return (
+    <>
+      {names.map((n, i) => (
+        <Fragment key={n}>
+          {i > 0 ? ", " : null}
+          <span className="whitespace-nowrap">{n}</span>
+        </Fragment>
+      ))}
+    </>
   );
 }
 

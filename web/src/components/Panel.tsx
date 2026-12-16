@@ -16,6 +16,8 @@ import { Heading } from "@app/components/Heading";
 export function Panel({
   title,
   filter,
+  intro,
+  actions,
   state,
   dummy,
   children,
@@ -27,6 +29,14 @@ export function Panel({
    * typing.
    */
   filter?: ReactNode;
+  /** What the section is, in a sentence or two under its name. */
+  intro?: ReactNode;
+  /**
+   * The commands it offers. Beside the intro at the far edge where there is room; on a phone
+   * across from the section's name, so the intro has the full width rather than running a word
+   * a line beside them.
+   */
+  actions?: ReactNode;
   /** The query this section is waiting on, if it waits on one. */
   state?: {
     isPending: boolean;
@@ -39,7 +49,21 @@ export function Panel({
 }) {
   return (
     <section>
-      {filter ? (
+      {intro || actions ? (
+        <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2">
+          <Heading className="col-start-1 row-start-1">{title}</Heading>
+          {actions ? (
+            <div className="col-start-2 row-start-1 flex flex-wrap justify-end gap-2 sm:row-start-2">
+              {actions}
+            </div>
+          ) : null}
+          {intro ? (
+            <p className="col-span-2 row-start-2 max-w-3xl text-sm text-muted sm:col-span-1">
+              {intro}
+            </p>
+          ) : null}
+        </div>
+      ) : filter ? (
         <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <Heading className="">{title}</Heading>
           {filter}

@@ -25,7 +25,8 @@ const styles: Record<Variant, string> = {
 export function buttonLook(variant: Variant = "quiet") {
   const box =
     variant === "link" ? "text-sm" : `${shape} justify-center rounded-md`;
-  return `inline-flex items-center gap-1.5 disabled:opacity-50 ${box} ${styles[variant]}`;
+  // select-none: a long press on a phone is a press, not a selection of the label.
+  return `inline-flex items-center gap-1.5 select-none disabled:opacity-50 ${box} ${styles[variant]}`;
 }
 
 /** A label ends in "…" when the command stops to ask, and not when it acts on the press. */

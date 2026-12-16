@@ -1,4 +1,11 @@
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent,
+} from "react";
 
 import type { Stats } from "@app/api/types";
 import { colorOf } from "@app/charts/colors";
@@ -128,14 +135,45 @@ function Bars({ stats, series }: { stats: Stats; series: Series[] }) {
   );
   const shown = hover === null ? null : days[hover];
 
+  // The day under the pointer, from where it is: a finger stays with what it first touched, so
+  // the bars it slides over would not hear of it themselves.
+  const point = (e: PointerEvent<SVGSVGElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const i = Math.floor((e.clientX - r.left - pad.left) / band);
+    const down = e.clientY - r.top;
+    setHover(
+      i >= 0 && i < days.length && down >= pad.top && down <= pad.top + plotH
+        ? i
+        : null,
+    );
+  };
+
+  // A tap leaves the day shown, as a finger lifted leaves at once; a tap anywhere else puts it away.
+  useEffect(() => {
+    if (hover === null) return;
+    const away = (e: globalThis.PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) setHover(null);
+    };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [hover]);
+
   return (
-    <div ref={box} className="relative">
+    // A long press is how a phone points, not a way to select the axis's text.
+    <div
+      ref={box}
+      className="relative select-none [-webkit-touch-callout:none]"
+    >
       <svg
         width={width}
         height={height}
         role="img"
         aria-label={`Bans per day over ${days.length} days, ${count(stats.bans)} in all`}
-        onPointerLeave={() => setHover(null)}
+        onPointerDown={point}
+        onPointerMove={point}
+        onPointerLeave={(e) => {
+          if (e.pointerType !== "touch") setHover(null);
+        }}
         className="block touch-pan-y"
       >
         {ticks.map((t) => (
@@ -207,16 +245,6 @@ function Bars({ stats, series }: { stats: Stats; series: Series[] }) {
                   {day(d.day)}
                 </text>
               ) : null}
-              {/* The whole column answers the pointer, not only the bar. */}
-              <rect
-                x={pad.left + i * band}
-                y={pad.top}
-                width={band}
-                height={plotH}
-                fill="transparent"
-                onPointerEnter={() => setHover(i)}
-                onPointerDown={() => setHover(i)}
-              />
             </g>
           );
         })}

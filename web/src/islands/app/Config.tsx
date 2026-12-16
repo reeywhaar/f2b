@@ -83,10 +83,8 @@ export function Config() {
   return (
     <Frame>
       <p className="max-w-3xl text-sm text-muted">
-        These are the files in{" "}
-        <code className="font-mono text-xs">/data/fail2ban</code>, laid over
-        fail2ban&rsquo;s own configuration. A save is tried on fail2ban first
-        and refused if fail2ban would refuse it; then fail2ban reloads.
+        These are fail2ban configuration files. Configuration is checked and
+        accepted or refused on save. fail2ban reloads automatically.
       </p>
       {lists.map((l) => (
         <Panel
@@ -94,12 +92,11 @@ export function Config() {
           title={l.title}
           state={files}
           dummy={<DummyRows count={3} />}
+
+          intro={<>{l.about}</>}
+          actions={<Button onClick={() => setAdding(l)}>New {l.one}…</Button>}
         >
           <div className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-center gap-3">
-              <p className="flex-1 text-sm text-muted">{l.about}</p>
-              <Button onClick={() => setAdding(l)}>New {l.one}…</Button>
-            </div>
             <Files
               files={all.filter((f) => f.kind === l.kind)}
               kind={l.kind}

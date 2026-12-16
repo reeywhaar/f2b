@@ -42,16 +42,19 @@ export function Admins() {
   const self = me.data?.admin.id ?? "";
 
   return (
-    <Panel title="Admins" state={admins} dummy={<DummyRows count={2} />}>
+    <Panel
+      title="Admins"
+      state={admins}
+      dummy={<DummyRows count={2} />}
+      intro={
+        <>
+          List of users with access. An invitation is a link which expires in a
+          day.
+        </>
+      }
+      actions={<Button onClick={() => setInviting(true)}>Invite…</Button>}
+    >
       <div className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="max-w-3xl flex-1 text-sm text-muted">
-            Who may sign in, each with a name and a password of their own. An
-            invitation is a link, good for a day, that somebody sets their
-            password from.
-          </p>
-          <Button onClick={() => setInviting(true)}>Invite…</Button>
-        </div>
         <ul
           aria-label="Admins"
           className="flex flex-col divide-y divide-line rounded-lg border border-line bg-bg"
