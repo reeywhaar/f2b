@@ -309,9 +309,9 @@ func (sv *served) Write(b []byte) (int, error) {
 
 func (sv *served) Unwrap() http.ResponseWriter { return sv.ResponseWriter }
 
-// logRequest says what was changed and how it was answered: writes at info, reads at debug, so
-// the interface polling the log every few seconds does not fill this one. Not the query, and not
-// the bundle's files or the health check.
+// logRequest says what was changed, from which address, and how it was answered: writes at info,
+// reads at debug, so the interface polling the log every few seconds does not fill this one. Not
+// the query, and not the bundle's files or the health check.
 func (s *Server) logRequest(r *http.Request, sv *served, start time.Time) {
 	path := r.URL.Path
 	if !strings.HasPrefix(path, "/api/") {
@@ -325,7 +325,7 @@ func (s *Server) logRequest(r *http.Request, sv *served, start time.Time) {
 	case r.Method != http.MethodGet:
 		level = slog.LevelInfo
 	}
-	attrs := []any{"method", r.Method, "path", path, "status", status, "took", time.Since(start).Round(100 * time.Microsecond)}
+	attrs := []any{"ip", s.clientIP(r), "method", r.Method, "path", path, "status", status, "took", time.Since(start).Round(100 * time.Microsecond)}
 	if sv.token != "" {
 		attrs = append(attrs, "token", sv.token)
 	}

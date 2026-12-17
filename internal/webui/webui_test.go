@@ -271,3 +271,13 @@ func TestTheLabelIsToldOnlyToASignedInBrowser(t *testing.T) {
 		t.Fatalf("answered %s", rec.Body)
 	}
 }
+
+// Each request is logged with the address it came from, behind the proxy the caller's own.
+func TestARequestIsLoggedWithTheCallersAddress(t *testing.T) {
+	s, logs, _ := server(t)
+	send(s, "POST", "/api/auth/login", `{"name":"keeper","password":"nope nope"}`)
+	want := `"msg":"request answered","ip":"203.0.113.50","method":"POST","path":"/api/auth/login","status":401`
+	if !strings.Contains(logs.String(), want) {
+		t.Errorf("no %s in:\n%s", want, logs.String())
+	}
+}
