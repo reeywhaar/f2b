@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getAuthMe, getEngine } from "@app/api/actions";
 import { qk } from "@app/api/keys";
 import { CogIcon } from "@app/components/icons/Icon";
+import { SchemeSwitch } from "@app/components/SchemeSwitch";
 import { Wordmark } from "@app/components/Wordmark";
 import { Link } from "@app/islands/app/Link";
 import { paths, type Route } from "@app/islands/app/route";
@@ -84,6 +85,10 @@ export function Header({ route }: { route: Route }) {
             </Link>
           ))}
         </nav>
+        {/* Light, dark or the system's, beside the settings: this browser's, not the server's. */}
+        <div className="ml-auto flex items-center">
+          <SchemeSwitch />
+        </div>
         {/* This server's settings, under its name: a cog alone where there is no label, in the
             brand's color while they are open. */}
         <Link
@@ -92,7 +97,7 @@ export function Header({ route }: { route: Route }) {
           title={
             label ? "Config of this server, as F2B_LABEL names it" : "Config"
           }
-          className="group ml-auto inline-flex min-h-8 max-w-48 min-w-0 items-center gap-1.5 rounded-md bg-fill px-2 text-sm font-medium whitespace-nowrap hover:bg-control-hover"
+          className="group inline-flex min-h-8 max-w-48 min-w-0 items-center gap-1.5 rounded-md bg-fill px-2 text-sm font-medium whitespace-nowrap hover:bg-control-hover"
         >
           <CogIcon className="shrink-0 text-muted group-aria-[current=page]:text-brand" />
           {label ? <span className="truncate">{label}</span> : null}

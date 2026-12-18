@@ -2,36 +2,37 @@
 
 /*
  * Semantic tokens, not colors. Components name what a color is for; this is the only file
- * that says what those are. Light is the base; dark is an override of the same names.
+ * that says what those are, each light and then dark: light-dark() picks by the page's
+ * color-scheme, which is the system's unless one was chosen (data-scheme, below).
  */
 @theme {
-  --color-bg: #ffffff;
-  --color-page: #fafafa;
-  --color-fg: #1f2329;
-  --color-muted: #5f6672;
-  --color-faint: #80868f;
-  --color-line: #e3e5e8;
-  --color-fill: #f0f1f3;
-  --color-control: #f2f3f5;
-  --color-control-hover: #e8eaed;
+  --color-bg: light-dark(#ffffff, #202226);
+  --color-page: light-dark(#fafafa, #17181b);
+  --color-fg: light-dark(#1f2329, #e7e9ee);
+  --color-muted: light-dark(#5f6672, #a2a8b4);
+  --color-faint: light-dark(#80868f, #7d8490);
+  --color-line: light-dark(#e3e5e8, #31343a);
+  --color-fill: light-dark(#f0f1f3, #2a2c31);
+  --color-control: light-dark(#f2f3f5, #2a2c31);
+  --color-control-hover: light-dark(#e8eaed, #33363c);
   /* Ochre, and white on it, at 2.8:1. */
   --color-brand: #c39144;
   --color-brand-ink: #ffffff;
-  --color-accent: #b91c1c;
-  --color-grid: #eceef1;
-  --color-axis: #c9cdd3;
+  --color-accent: light-dark(#b91c1c, #f87171);
+  --color-grid: light-dark(#eceef1, #2a2c31);
+  --color-axis: light-dark(#c9cdd3, #3b3f46);
   --color-good: #91b411;
-  --color-warn: #b45309;
+  --color-warn: light-dark(#b45309, #f59e0b);
   /* Code: the editor's and the log's. */
-  --color-code-bg: #fbfbfc;
-  --color-code-comment: #6a737d;
-  --color-code-section: #6f42c1;
-  --color-code-key: #005cc5;
-  --color-code-value: #24292e;
-  --color-code-var: #b45309;
-  --color-code-tag: #b31d28;
-  --color-code-gutter: #9aa0a8;
-  --color-code-selection: #c8d7ff;
+  --color-code-bg: light-dark(#fbfbfc, #1b1d21);
+  --color-code-comment: light-dark(#6a737d, #8b949e);
+  --color-code-section: light-dark(#6f42c1, #d2a8ff);
+  --color-code-key: light-dark(#005cc5, #79c0ff);
+  --color-code-value: light-dark(#24292e, #e6edf3);
+  --color-code-var: light-dark(#b45309, #ffa657);
+  --color-code-tag: light-dark(#b31d28, #ff7b72);
+  --color-code-gutter: light-dark(#9aa0a8, #6e7681);
+  --color-code-selection: light-dark(#c8d7ff, #264f78);
 }
 
 /*
@@ -45,14 +46,14 @@
  * named by number, from code.
  */
 :root {
-  --color-jail-1: #c83d22;
-  --color-jail-2: #2ec6c1;
-  --color-jail-3: #ab46a0;
-  --color-jail-4: #fc829c;
-  --color-jail-5: #8d58b7;
-  --color-jail-6: #3ac0e0;
-  --color-jail-7: #ad5d00;
-  --color-jail-8: #65c67d;
+  --color-jail-1: light-dark(#c83d22, #b32707);
+  --color-jail-2: light-dark(#2ec6c1, #01a9a6);
+  --color-jail-3: light-dark(#ab46a0, #97338d);
+  --color-jail-4: light-dark(#fc829c, #de6782);
+  --color-jail-5: light-dark(#8d58b7, #7b46a4);
+  --color-jail-6: light-dark(#3ac0e0, #0ba4c4);
+  --color-jail-7: light-dark(#ad5d00, #944f04);
+  --color-jail-8: light-dark(#65c67d, #49ab64);
 }
 
 /*
@@ -70,46 +71,6 @@
   }
 }
 
-/* A plain override of the same variables rather than a second @theme: @theme is hoisted to the
-   top level whatever it is nested in. */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-bg: #202226;
-    --color-page: #17181b;
-    --color-fg: #e7e9ee;
-    --color-muted: #a2a8b4;
-    --color-faint: #7d8490;
-    --color-line: #31343a;
-    --color-fill: #2a2c31;
-    --color-control: #2a2c31;
-    --color-control-hover: #33363c;
-    --color-brand: #c39144;
-    --color-brand-ink: #ffffff;
-    --color-accent: #f87171;
-    --color-grid: #2a2c31;
-    --color-axis: #3b3f46;
-    --color-good: #91b411;
-    --color-warn: #f59e0b;
-    --color-code-bg: #1b1d21;
-    --color-code-comment: #8b949e;
-    --color-code-section: #d2a8ff;
-    --color-code-key: #79c0ff;
-    --color-code-value: #e6edf3;
-    --color-code-var: #ffa657;
-    --color-code-tag: #ff7b72;
-    --color-code-gutter: #6e7681;
-    --color-code-selection: #264f78;
-    --color-jail-1: #b32707;
-    --color-jail-2: #01a9a6;
-    --color-jail-3: #97338d;
-    --color-jail-4: #de6782;
-    --color-jail-5: #7b46a4;
-    --color-jail-6: #0ba4c4;
-    --color-jail-7: #944f04;
-    --color-jail-8: #49ab64;
-  }
-}
-
 /* Everything that is not a field takes a ring: focus-visible, so a click does not leave one. */
 :where(a, button, summary, [role="button"]):focus-visible {
   outline: 2px solid var(--color-brand);
@@ -122,10 +83,19 @@ html {
   text-size-adjust: 100%;
 }
 
-/* Without this a light page renders a dark-mode select, and the first paint flashes. */
+/* Without this a light page renders a dark-mode select, and the first paint flashes. One chosen
+   in the header is kept in the browser and set on the page before it is drawn; see scheme.ts. */
 :root {
   color-scheme: light dark;
   accent-color: var(--color-brand);
+}
+
+:root[data-scheme="light"] {
+  color-scheme: light;
+}
+
+:root[data-scheme="dark"] {
+  color-scheme: dark;
 }
 
 body {
