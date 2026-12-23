@@ -48,7 +48,7 @@ export function Overview({ days }: { days: number }) {
         aria-label="Counts"
         className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
       >
-        <Tile label="Banned now" value={bannedNow} href={paths.bans} />
+        <Tile label="Banned now" value={bannedNow} href={paths.bans()} />
         <Tile label="Bans, last 24 hours" value={stats.data?.lastDay} />
         <Tile
           label={`Bans, ${days} days`}
@@ -292,7 +292,29 @@ function Status() {
   );
 }
 
-function Jails({
+/**
+ * How many a jail has banned, now and since fail2ban started, leading to the ones banned now.
+ * Padded past the numbers, which are small for a finger, without moving what is around them.
+ */
+function Banned({ jail: j, unit = "" }: { jail: Jail; unit?: string }) {
+  return (
+    <Link
+      href={paths.bans(j.name)}
+      title={`Banned by ${j.name} now, and since fail2ban started`}
+      aria-label={`Banned by ${j.name}: ${count(j.bannedNow)} now, ${count(j.bannedTotal)} since fail2ban started`}
+      className="-mx-2 -my-1.5 inline-block px-2 py-1.5 whitespace-nowrap tabular-nums underline-offset-2 hover:underline"
+    >
+      {count(j.bannedNow)}
+      <span className="text-faint">
+        {" "}
+        / {count(j.bannedTotal)}
+        {unit}
+      </span>
+    </Link>
+  );
+}
+
+export function Jails({
   jails,
   colors,
 }: {
@@ -336,12 +358,8 @@ function Jails({
                 <span className="font-medium">{j.name}</span>
               )}
               <span className="flex-1" />
-              <span className="text-sm tabular-nums">
-                {count(j.bannedNow)}
-                <span className="text-faint">
-                  {" "}
-                  / {count(j.bannedTotal)} banned
-                </span>
+              <span className="text-sm">
+                <Banned jail={j} unit=" banned" />
               </span>
             </div>
             <p className="text-xs text-muted tabular-nums">
@@ -391,11 +409,7 @@ function Jails({
                   </span>
                 </td>
                 <td className="py-2 pr-4 text-right">
-                  <span title="Now">{count(j.bannedNow)}</span>
-                  <span className="text-faint" title="Since fail2ban started">
-                    {" "}
-                    / {count(j.bannedTotal)}
-                  </span>
+                  <Banned jail={j} />
                 </td>
                 <td className="py-2 pr-4 text-right">
                   <span title="Now">{count(j.failedNow)}</span>

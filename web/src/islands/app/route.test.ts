@@ -3,7 +3,8 @@ import { parse, paths } from "@app/islands/app/route";
 test("every path the app makes parses back to where it was made for", () => {
   expect(parse(paths.overview())).toEqual({ page: "overview", days: 30 });
   expect(parse(paths.overview(7))).toEqual({ page: "overview", days: 7 });
-  expect(parse(paths.bans)).toEqual({ page: "bans" });
+  expect(parse(paths.bans())).toEqual({ page: "bans", jail: "" });
+  expect(parse(paths.bans("a&b=c"))).toEqual({ page: "bans", jail: "a&b=c" });
   expect(parse(paths.history({ jail: "sshd", ip: "2001:db8::1" }))).toEqual({
     page: "history",
     jail: "sshd",

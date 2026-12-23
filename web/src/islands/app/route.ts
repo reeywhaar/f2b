@@ -8,7 +8,7 @@ import type { Kind } from "@app/api/types";
  */
 export type Route =
   | { page: "overview"; days: number }
-  | { page: "bans" }
+  | { page: "bans"; jail: string }
   | { page: "history"; jail: string; ip: string }
   | { page: "config" }
   | { page: "file"; kind: Kind; name: string; fresh: boolean }
@@ -28,7 +28,8 @@ const enc = encodeURIComponent;
 export const paths = {
   overview: (days: number = defaultDays) =>
     days === defaultDays ? "/" : `/?days=${days}`,
-  bans: "/bans",
+  /** The bans in force: every one, or one jail's. */
+  bans: (jail = "") => (jail ? `/bans?jail=${enc(jail)}` : "/bans"),
   history: (q: { jail?: string; ip?: string } = {}) => {
     const s = new URLSearchParams();
     if (q.jail) s.set("jail", q.jail);
@@ -63,7 +64,9 @@ export function parse(address: string): Route {
       : defaultDays;
     return { page: "overview", days };
   }
-  if (first === "bans" && parts.length === 1) return { page: "bans" };
+  if (first === "bans" && parts.length === 1) {
+    return { page: "bans", jail: params.get("jail") ?? "" };
+  }
   if (first === "history" && parts.length === 1) {
     return {
       page: "history",

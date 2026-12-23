@@ -31,7 +31,7 @@ function Page({ route }: { route: Route }) {
     case "overview":
       return <Overview days={route.days} />;
     case "bans":
-      return <Bans />;
+      return <Bans jail={route.jail} />;
     case "history":
       return <History jail={route.jail} ip={route.ip} />;
     case "config":

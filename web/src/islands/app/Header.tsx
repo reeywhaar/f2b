@@ -15,7 +15,7 @@ const link =
 
 const sections: { label: string; href: string; on: Route["page"][] }[] = [
   { label: "Overview", href: paths.overview(), on: ["overview"] },
-  { label: "Bans", href: paths.bans, on: ["bans"] },
+  { label: "Bans", href: paths.bans(), on: ["bans"] },
   { label: "History", href: paths.history(), on: ["history"] },
   { label: "Log", href: paths.log, on: ["log"] },
 ];

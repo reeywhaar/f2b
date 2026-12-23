@@ -17,10 +17,14 @@ import { SearchField } from "@app/components/SearchField";
 import { TextField } from "@app/components/TextField";
 import { ago, dateTime, span, until } from "@app/format";
 import { Address } from "@app/islands/app/Address";
-import { paths } from "@app/islands/app/route";
+import { Link } from "@app/islands/app/Link";
+import { go, paths } from "@app/islands/app/route";
 
-/** Every ban in force, a way to lift each, and a way to add one. */
-export function Bans() {
+/**
+ * Every ban in force, or one jail's, a way to lift each, and a way to add one. The jail is in the
+ * address, which is where a jail's count on the overview leads.
+ */
+export function Bans({ jail }: { jail: string }) {
   const bans = useQuery({
     queryKey: qk.bans,
     queryFn: getBans,
@@ -28,13 +32,24 @@ export function Bans() {
   });
   const [filter, setFilter] = useState("");
   const [adding, setAdding] = useState(false);
+  const all = useMemo(() => bans.data?.bans ?? [], [bans.data]);
+  // The jail by its whole name: sshd is not sshd-slow.
+  const inJail = useMemo(
+    () => (jail ? all.filter((b) => b.jail === jail) : all),
+    [all, jail],
+  );
   const shown = useMemo(() => {
     const f = filter.trim().toLowerCase();
-    const all = bans.data?.bans ?? [];
-    return f
-      ? all.filter((b) => b.ip.includes(f) || b.jail.toLowerCase().includes(f))
-      : all;
-  }, [bans.data, filter]);
+    return f ? inJail.filter((b) => b.ip.includes(f)) : inJail;
+  }, [inJail, filter]);
+  // The jails with somebody banned, and the one asked for, though it may have nobody.
+  const names = useMemo(
+    () =>
+      [
+        ...new Set([...all.map((b) => b.jail), ...(jail ? [jail] : [])]),
+      ].toSorted(),
+    [all, jail],
+  );
 
   return (
     <Frame>
@@ -44,19 +59,30 @@ export function Bans() {
         </Button>
       </div>
       <Panel
-        title={
-          bans.data ? `Banned now · ${bans.data.bans.length}` : "Banned now"
-        }
-        // Only once there is a list to narrow.
+        title={bans.data ? `Banned now · ${inJail.length}` : "Banned now"}
+        // Only once there is a list to narrow, or a jail to go back from.
         filter={
-          bans.data?.bans.length ? (
-            <SearchField
-              placeholder="Address or jail"
-              aria-label="Show only bans of an address or a jail"
-              className="w-full sm:w-96 lg:w-xl"
-              value={filter}
-              onChange={setFilter}
-            />
+          all.length || jail ? (
+            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+              <SearchField
+                placeholder="An address"
+                aria-label="Only the bans of this address"
+                className="w-full sm:w-72"
+                inputClassName="font-mono placeholder:font-sans"
+                value={filter}
+                onChange={setFilter}
+              />
+              <Picker
+                label="Jail"
+                className="w-full sm:w-56"
+                value={jail}
+                options={[
+                  { value: "", label: "Every jail" },
+                  ...names.map((n) => ({ value: n, label: n })),
+                ]}
+                onChange={(v) => go(paths.bans(v), true)}
+              />
+            </div>
           ) : null
         }
         state={bans}
@@ -64,9 +90,21 @@ export function Bans() {
       >
         {shown.length === 0 ? (
           <p className="text-sm text-muted">
-            {filter
-              ? "No ban in force matches that."
-              : "Nobody is banned right now."}
+            {filter.trim() ? (
+              "No ban in force matches that."
+            ) : jail ? (
+              <>
+                Nobody is banned by {jail} right now.{" "}
+                <Link
+                  href={paths.history({ jail })}
+                  className="underline underline-offset-2 hover:text-fg"
+                >
+                  Its earlier bans
+                </Link>
+              </>
+            ) : (
+              "Nobody is banned right now."
+            )}
           </p>
         ) : (
           <ul className="flex flex-col divide-y divide-line rounded-lg border border-line bg-bg">
